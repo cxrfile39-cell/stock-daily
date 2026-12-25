@@ -116,7 +116,7 @@ function afterRoute(key) {
   if (!tourHead) return;
   const q = tourHead; tourHead = null;
   setTimeout(() => {  // 等圖表畫完，位置才準
-    const el = q.startsWith(".") ? $(q, view) : [...view.querySelectorAll("h2,h3,summary")].find(e => !e.closest(".help") && e.textContent.includes(q));
+    const el = q.startsWith(".") ? $(q, view) : [...view.querySelectorAll("h2,h3,summary")].find(e => !e.closest(".helpwrap") && e.textContent.includes(q));
     if (!el) return;
     if (el.tagName === "SUMMARY") el.parentElement.open = true;
     el.scrollIntoView({ block: "start" }); el.classList.add("flash"); setTimeout(() => el.classList.remove("flash"), 2600);
@@ -154,7 +154,7 @@ async function start() {
         P("買和賣都要付手續費。台股常見是成交金額的 0.1425% 再打折，部分券商有最低收費，小額買零股前先問清楚。"),
         e50 && h("p", { class: "key" }, h("b", {}, "算算看"), `0050 收盤 ${fmt(e50.close)} 元。買 10 股約 ${fmt(e50.close * 10, 0)} 元，買 1 張約 ${fmt(e50.close * 1000, 0)} 元，都還沒加手續費。`), P("第一次下單用限價單，自己決定最高願意付多少，比較不會買貴。記得在交割日前把錢放進帳戶，沒付錢會變成違約交割，影響信用。"), jumps(jump(3, "terms", "買賣基本功", "張、零股、限價單的意思"), jump(3, "mine", ".find", "搜尋一檔想了解的股票"))),
       lesson(4, "跟著看一次今天的盤", P("用最近一次的台股收盤來練習。每一步都可以點按鈕，對照台股頁的實際位置："),
-        h("ol", { class: "steps" }, h("li", {}, `先看指數。加權指數 ${fmt(ix.close)}，${ix.d1 >= 0 ? "上漲" : "下跌"} ${fmt(Math.abs(ix.d1))}%。單日超過 2% 就算波動很大。`, jump(4, "tw", ".quotes", "看指數數字")), br && h("li", {}, `再看多數股票有沒有同方向。這天 ${br.up} 檔上漲、${br.down} 檔下跌，${br.up > br.down * 1.5 ? "是普遍上漲" : br.down > br.up * 1.5 ? "是普遍下跌" : "漲跌互見"}。`, jump(4, "tw", "漲跌家數與類股", "看漲跌家數")), h("li", {}, `看哪個產業最強。這天是${tw.report.sectors[0].name}（${sg(tw.report.sectors[0].d1)}），最弱是${tw.report.sectors.at(-1).name}（${sg(tw.report.sectors.at(-1).d1)}）。`, jump(4, "tw", "市值前 50 大", "看各產業的顏色")), h("li", {}, `最後看位置。指數目前${ix.close >= ix.ma20 && ix.close >= ix.ma60 ? "在月線和季線之上，走勢偏強" : ix.close < ix.ma20 && ix.close < ix.ma60 ? "在月線和季線之下，走勢還偏弱" : "在月線和季線之間，方向不明"}。`, jump(4, "tw", "指數走勢", "看走勢圖"))),
+        h("ol", { class: "steps" }, h("li", {}, `先看指數。加權指數 ${fmt(ix.close)}，${ix.d1 >= 0 ? "上漲" : "下跌"} ${fmt(Math.abs(ix.d1))}%。單日超過 2% 就算波動很大。`, jump(4, "tw", ".quotes", "看指數數字"), jump(4, "tw", "這些數字代表什麼", "每個指數的意義")), br && h("li", {}, `再看多數股票有沒有同方向。這天 ${br.up} 檔上漲、${br.down} 檔下跌，${br.up > br.down * 1.5 ? "是普遍上漲" : br.down > br.up * 1.5 ? "是普遍下跌" : "漲跌互見"}。`, jump(4, "tw", "漲跌家數與類股", "看漲跌家數")), h("li", {}, `看哪個產業最強。這天是${tw.report.sectors[0].name}（${sg(tw.report.sectors[0].d1)}），最弱是${tw.report.sectors.at(-1).name}（${sg(tw.report.sectors.at(-1).d1)}）。`, jump(4, "tw", "市值前 50 大", "看各產業的顏色")), h("li", {}, `最後看位置。指數目前${ix.close >= ix.ma20 && ix.close >= ix.ma60 ? "在月線和季線之上，走勢偏強" : ix.close < ix.ma20 && ix.close < ix.ma60 ? "在月線和季線之下，走勢還偏弱" : "在月線和季線之間，方向不明"}。`, jump(4, "tw", "指數走勢", "看走勢圖"))),
         h("p", { class: "key" }, h("b", {}, "新手重點"), "一天的漲跌不重要。連續看兩三個星期，才會開始有感覺。")),
       lesson(5, "怎麼看一檔股票", P("問自己三個問題，順序不要反過來。按鈕會用台積電示範："), h("ol", { class: "steps" }, h("li", {}, h("b", {}, "這家公司好嗎？"), "看它有沒有持續賺錢，現金流是不是正的。", jump(5, "swat", "S：基本面", "看台積電的基本面", toStock)), h("li", {}, h("b", {}, "現在貴不貴？"), "看本益比和 PEG。好公司買太貴也會賠。", jump(5, "swat", ".stds", "看台積電的 PEG", toStock)), h("li", {}, h("b", {}, "走勢還在跌嗎？"), "看股價在年線之上還是之下。", jump(5, "swat", "W：均線", "看台積電的均線", toStock))), P("這三題就是 S.W.A.T. 的 S 和 W。之後把關心的股票加入自選股，點名稱就能做同樣的檢查。"), jumps(jump(5, "mine", ".find", "加入我的第一檔自選股"), jump(5, "swat", "三階段加碼條件", "大盤 ETF 的檢查表", toEtf))),
       lesson(6, "新手最容易賠錢的事", h("ul", {}, h("li", {}, "借錢買股票，或把生活費拿來投資。"), h("li", {}, "全部買同一檔。", jump(6, "plan", "執行時的建議", "看分散投資的建議")), h("li", {}, "漲很多才追，一跌就慌著賣。", jump(6, "echo", "重大事件後", "看過去大跌後花多久恢復")), h("li", {}, "只看配息高就買。"), h("li", {}, "沒想好賠多少要賣。", jump(6, "swat", "T：風險控管", "看停損和風報比", toStock))),
@@ -166,3 +166,24 @@ async function start() {
     h("h2", {}, "參考資料"), h("ol", { class: "refs" }, START_REFS.map(([n, u]) => h("li", {}, h("a", { href: u, target: "_blank", rel: "noopener" }, n)))), h("p", { class: "note" }, "規則查核日期：2026 年 12 月 26 日。制度可能修改，下單前以券商和主管機關公告為準。")];
 }
 const guide = start;  // 舊的教學網址
+
+/* ---- 台股、美股頁最上方數字的意義 ----
+   名稱: [一句話, 意義, 依今天數字的解讀 x => 文字]；x 有 close、d1（漲跌 %）、chg（漲跌值） */
+const big = x => { const a = Math.abs(x.d1); return `${x.d1 > 0 ? "上漲" : x.d1 < 0 ? "下跌" : "持平"}${a ? ` ${fmt(a)}%，` : "，"}${a >= 2 ? "波動很大" : a >= 1 ? "波動偏大" : "屬於平常的波動"}。`; };
+const MEANING = {
+  "加權指數": ["台股整體成績單", "把所有上市股票依公司大小加總。大公司影響大，尤其是台積電，所以指數上漲時，你的股票不一定跟著漲。", big],
+  "S&P 500": ["最能代表美股", "美國約 500 家大公司，涵蓋各種產業。想知道美股整體好不好，看這個就夠了。", big],
+  "那斯達克": ["偏重科技股", "科技公司比重高，漲跌通常比 S&P 500 大。它跌得比較多時，代表科技股較弱。", big],
+  "道瓊工業": ["30 家老牌大公司", "只有 30 家，而且股價高的公司影響較大，代表性不如 S&P 500。它強而那斯達克弱時，常是資金轉向傳統產業。", big],
+  "費城半導體": ["晶片股，和台股最相關", "美國上市的主要半導體公司。它大漲或大跌時，台積電等台灣電子股下一個交易日常受影響。", big],
+  "美元兌台幣": ["1 美元換多少台幣", "數字變大是台幣貶值，變小是台幣升值。外資匯入買台股時，台幣常會升值。買美股的人也要留意，台幣升值會讓換回來的錢變少。", x => x.d1 > 0 ? "今天數字變大，台幣貶值。" : x.d1 < 0 ? "今天數字變小，台幣升值。" : "今天幾乎沒變。"],
+  "VIX 波動率指數": ["市場有多緊張", "又叫恐慌指數，和股市常常相反。這裡的紅色代表 VIX 上升，也就是市場變緊張，不是好消息。", x => `${fmt(x.close)} 屬於${x.close < 15 ? "很平靜" : x.close < 20 ? "平靜" : x.close < 30 ? "偏緊張" : "非常緊張"}。一般以 20 以下為平靜，30 以上為緊張。`],
+  "美國 10 年期公債殖利率": ["利率高低，影響股價", "買美國公債每年大約能拿到的報酬。它上升時，借錢成本變高，股票的吸引力下降，科技股通常最受影響。", x => { const b = Math.round(x.chg * 100); return `目前 ${fmt(x.close)}%，${b ? `單日${b > 0 ? "上升" : "下降"} ${Math.abs(b)} 個基點${Math.abs(b) >= 10 ? "，變動很大" : ""}` : "和前一天差不多"}。`; }],
+};
+const breadthMean = br => ["多少股票跟著漲", `${br.scope}當中，上漲和下跌各有幾檔。指數可能只靠幾家大公司撐著，看這個才知道是不是大家都在漲。`,
+  br.up > br.down * 1.5 ? "上漲的明顯比較多，是普遍上漲。" : br.down > br.up * 1.5 ? "下跌的明顯比較多，是普遍下跌。" : "兩邊差不多，漲跌互見。"];
+function meanings(idx, macro, br) {
+  const rows = [...idx, ...macro].filter(x => MEANING[x.name]).map(x => [x.name, MEANING[x.name][1], MEANING[x.name][2](x)]);
+  if (br) { const m = breadthMean(br); rows.push([`${br.scope}上漲／下跌`, m[1], m[2]]); }
+  return h("details", { class: "help mean" }, h("summary", {}, "這些數字代表什麼"), h("dl", {}, rows.map(([n, a, b]) => [h("dt", {}, n), h("dd", {}, a, h("span", { class: "now" }, "這次：" + b))])));
+}

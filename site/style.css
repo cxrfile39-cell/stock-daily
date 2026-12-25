@@ -174,3 +174,5 @@ main h2,main h3,main summary,.quotes,.form,.find,.stds,.lesson{scroll-margin-top
 .map{list-style:none;padding:0;border-top:1px solid var(--line);max-width:46em}.map li{display:flex;justify-content:space-between;align-items:center;gap:14px;border-bottom:1px solid var(--line);padding:10px 0;margin:0}
 .map small{display:block;color:var(--ink2);font-size:14px;line-height:1.5}.map li>a{white-space:nowrap}
 .helpwrap{margin-bottom:20px}.helpwrap>a{font-size:14px;text-decoration:none}
+.quotes small{display:block;font-size:13px;line-height:1.45;color:var(--ink2);margin-top:2px}
+.mean{margin:14px 0 0}.mean dd .now{display:block;color:var(--ink);margin-top:3px}

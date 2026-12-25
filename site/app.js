@@ -101,7 +101,7 @@ function quotes(idx, macro, br) {
   const items = idx.map(x => [x.name, fmt(x.close), sg(x.d1), x.d1]);
   for (const m of macro) items.push(m.name.includes("殖利率") ? [m.name, fmt(m.close) + "%", sg(m.chg * 100, 0, " 個基點"), m.chg] : [m.name, fmt(m.close), sg(m.d1), m.d1]);
   if (br) items.push([`${br.scope}上漲／下跌`, `${fmt(br.up, 0)}／${fmt(br.down, 0)}`, `持平 ${fmt(br.flat, 0)}`, 0]);
-  return h("div", { class: "quotes" }, items.map(([n, v, c, d]) => h("div", {}, h("span", {}, n), h("b", {}, v), h("i", { class: cls(d) }, c))));
+  return h("div", { class: "quotes" }, items.map(([n, v, c, d]) => h("div", {}, h("span", {}, n), h("b", {}, v), h("i", { class: cls(d) }, c), h("small", {}, MEANING[n]?.[0] ?? (br && n.startsWith(br.scope) ? breadthMean(br)[0] : "")))));
 }
 function board(d) {
   const groups = {}; d.stocks.forEach(s => (groups[s.sector] ??= []).push(s));
@@ -133,7 +133,7 @@ function table(d) {
 async function market(mk) {
   const [d, meta] = await Promise.all([load(mk), load("meta")]);
   const mac = (mk === "tw" ? ["TWD=X"] : ["^VIX", "^TNX"]).map(k => meta.macro[k]).filter(Boolean);
-  return [h("p", { class: "date" }, `${day(d.date)}收盤`), h("p", { class: "lead" }, d.report.headline), quotes(d.indices, mac, d.breadth),
+  return [h("p", { class: "date" }, `${day(d.date)}收盤`), h("p", { class: "lead" }, d.report.headline), quotes(d.indices, mac, d.breadth), meanings(d.indices, mac, d.breadth),
     h("h2", {}, "今日解析"), reportBlocks(d.report, meta.sources), h("h2", {}, "市值前 50 大個股漲跌"), h("p", { class: "note" }, d.picked ? (mk === "tw" ? `上市公司依市值選出前 50 大，另加 4 檔常見 ETF。名單每月更新，目前依 ${d.picked} 的市值。點任一檔可看 S.W.A.T. 檢核。` : `S&P 500 成分股依市值選出前 50 大，另加 4 檔常見 ETF。名單每月更新，目前依 ${d.picked} 的市值。點任一檔可看 S.W.A.T. 檢核。`) : ""), board(d), indexChart(d.chart), table(d)];
 }
 
