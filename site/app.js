@@ -297,18 +297,24 @@ let seq = 0;
 async function route(keep) {
   const r = { tw: () => market("tw"), us: () => market("us"), mine, swat, plan, echo, past, guide, risk }, k = location.hash.slice(1), key = r[k] ? k : "tw", me = ++seq;
   document.querySelectorAll(".tabs a").forEach(a => a.hash === "#" + key ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
-  const cur = $(".tabs [aria-current]"), bar = $(".tabs"); bar.scrollLeft = cur.offsetLeft - bar.clientWidth / 2 + cur.offsetWidth / 2;
+  const cur = $(".tabs [aria-current]"), bar = $(".tabs"); if (cur) bar.scrollLeft = cur.offsetLeft - bar.clientWidth / 2 + cur.offsetWidth / 2;
   hideTip();
   let nodes;
   try { nodes = await r[key](); } catch { nodes = [h("p", { class: "lead" }, "資料載入失敗"), h("p", {}, "請確認網路連線，再重新整理一次。"), h("button", { class: "solid", onclick: route }, "重新載入")]; }
   if (me !== seq) return;
-  const gk = key === "us" ? "tw" : key;
-  view.replaceChildren(...(GUIDE[gk] ? [h("p", { class: "help" }, h("a", { href: "#guide", onclick: () => { guideAt = gk; } }, "怎麼看這頁"))] : []), ...nodes);
+  const help = await pageHelp(key === "us" ? "tw" : key);
+  if (me !== seq) return;
+  view.replaceChildren(...(help ? [help] : []), ...nodes); annotate(view);
   let y = 0; try { y = +sessionStorage.getItem("y") || 0; sessionStorage.removeItem("y"); } catch { }
   if (keep !== true) scrollTo(0, y);
 }
 addEventListener("hashchange", route); route();
 load("meta").then(m => { $("#updated").textContent = `最後更新：${m.updated.slice(0, 16).replace("T", " ")}（台北時間）。每個交易日收盤後自動更新。`; }).catch(() => { });
+
+/* 頁面局部更新（例如換股票）後，補上名詞解釋 */
+let pend = 0;
+new MutationObserver(() => { if (!pend) pend = requestAnimationFrame(() => { pend = 0; annotate(view); }); }).observe(view, { childList: true, subtree: true });
+document.addEventListener("click", e => { if (!e.target.closest(".term,svg")) hideTip(); });
 
 /* ---- 從背景切回來時檢查有沒有新內容，有就重新載入並回到原本位置 ---- */
 let updated = null, checked = Date.now();

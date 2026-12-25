@@ -1,5 +1,4 @@
 /* 教學頁。例子用當天的實際數字。 */
-let guideAt = null;
 const GUIDE = {
   tw: ["台股、美股", d => [
     ["最上面的大字", "一句話講完當天：指數漲跌多少，以及多數個股有沒有跟著走。"],
@@ -30,20 +29,51 @@ const GUIDE = {
 const TERMS = [
   ["均線與走勢", [["月線（20 日線）", "最近 20 個交易日的平均收盤價。股價在上面，代表短線偏強。"], ["季線", "台股美股頁用 60 日，S.W.A.T. 依文件用 50 日，所以兩邊的數字會不同。"], ["年線（200 日線）", "常用來分辨長期是多頭還是空頭。"], ["乖離率", "股價離均線多遠。-10% 就是比均線低一成。"], ["ADX", "趨勢有多強，不分漲跌。35 以上代表趨勢很強，轉彎向下代表力道減弱。"]]],
   ["漲跌力道", [["RSI", "0 到 100，看漲得或跌得急不急。70 以上偏熱，30 以下偏冷。S.W.A.T. 用較嚴格的 80。"], ["MACD", "看漲跌的力道正在變強還是變弱。紅柱放大是轉強，綠柱縮短是跌勢放緩。"], ["RS", "和同市場其他股票比，近一年誰比較強。80 代表贏過約八成的股票。"], ["OBV", "把上漲日的量加起來、下跌日的量扣掉，用來看資金進出。"]]],
-  ["市場氣氛", [["VIX", "美股的恐慌程度。20 以下算平靜，30 以上代表市場很緊張。"], ["三大法人", "外資、投信、自營商。買超是買的比賣的多。"], ["外資期貨淨空單", "外資押注下跌或避險的部位。減少很多，可能代表態度轉向。"], ["ADR 溢價", "台積電在美國的價格比台北貴多少。"], ["基點", "0.01 個百分點。利率上升 25 個基點，就是 0.25%。"]]],
+  ["市場氣氛", [["VIX", "美股的恐慌程度。20 以下算平靜，30 以上代表市場很緊張。"], ["三大法人", "外資、投信、自營商。買超是買的比賣的多。"], ["外資期貨淨空單", "外資押注下跌或避險的部位。減少很多，可能代表態度轉向。"], ["ADR 溢價", "台積電在美國的價格比台北貴多少。"], ["相關係數", "兩段走勢的形狀有多像。1 是完全一樣，0 是沒有關係。"], ["基點", "0.01 個百分點。利率上升 25 個基點，就是 0.25%。"]]],
   ["公司好不好、貴不貴", [["本益比", "股價是每股盈餘的幾倍，越高代表越貴。"], ["PEG", "本益比除以盈餘成長率。小於 1.5 代表價格和成長相比不算貴。"], ["自由現金流", "公司賺到、而且扣掉投資支出後真正留下的現金。"], ["ROE、ROIC", "公司用錢賺錢的效率。ROIC 把借來的錢也算進去，比較不會被負債美化。"], ["營業利益率", "每 100 元營收，本業賺幾元。"], ["ERP", "股票的預期報酬比公債多多少。太低代表買股票承擔風險不划算。"], ["風報比", "可能賺的和可能賠的比例。1：2 是冒 1 元的風險，換 2 元的機會。"]]],
 ];
+const item = ([t, x]) => [h("dt", {}, t), h("dd", {}, x)];
+const guideData = async () => { const [tw, sw, ec] = await Promise.all(["tw", "swat-tw", "history-tw"].map(load)); return { tw, sw, ec }; };
+
+/* 每頁最上方的說明：第一次打開該頁時展開，之後記住收合狀態 */
+async function pageHelp(k) {
+  if (!GUIDE[k]) return null;
+  let d; try { d = await guideData(); } catch { return null; }
+  const key = "help-" + k; let seen = false;
+  try { seen = localStorage.getItem(key) === "1"; localStorage.setItem(key, "1"); } catch { }
+  return h("details", { class: "help", open: !seen }, h("summary", {}, "怎麼看這頁"), h("dl", {}, GUIDE[k][1](d).map(item)),
+    h("p", { class: "note" }, "有虛線底線的名詞，點一下會出現解釋。", h("a", { href: "#guide" }, "看所有名詞與常見誤會")));
+}
+
+/* 名詞解釋：在頁面上第一次出現的名詞加上可點的解釋 */
+const DICT = Object.fromEntries(TERMS.flatMap(([, l]) => l));
+const TIPS = [["外資期貨淨空單", /淨空單/], ["三大法人", /三大法人/], ["自由現金流", /自由現金流/], ["營業利益率", /營業利益率/], ["ROE、ROIC", /\bROIC\b|\bROE\b/], ["PEG", /\bPEG\b/], ["ERP", /\bERP\b/], ["本益比", /本益比/],
+  ["風報比", /風報比/], ["ADR 溢價", /ADR (?=換算)/], ["基點", /基點/], ["VIX", /\bVIX\b/], ["MACD", /\bMACD\b/], ["RSI", /\bRSI\b/], ["OBV", /\bOBV\b/], ["ADX", /\bADX\b/], ["RS", /\bRS\b/],
+  ["乖離率", /乖離/], ["年線（200 日線）", /年線|200 日線/], ["季線", /季線|50 日線/], ["月線（20 日線）", /月線|20 日線/], ["相關係數", /相關係數/]];
+function annotate(root) {
+  const left = TIPS.filter(([k]) => !root.querySelector(`.term[data-k="${k}"]`)); if (!left.length) return;
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: n => n.parentElement.closest("a,button,svg,select,label,summary,.help,.term,.lead,.legend") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
+  const nodes = []; while (w.nextNode()) nodes.push(w.currentNode);
+  for (let n of nodes) while (n) {  // 同一段文字可能有好幾個名詞
+    let best = null;
+    left.forEach(([k, re], i) => { const m = re.exec(n.data); if (m && (!best || m.index < best.at)) best = { i, k, at: m.index, len: m[0].length }; });
+    if (!best) break;
+    left.splice(best.i, 1);
+    const mid = n.splitText(best.at), rest = mid.splitText(best.len), word = mid.data;
+    mid.replaceWith(h("button", { class: "term", type: "button", "data-k": best.k, "aria-label": `${word}：${DICT[best.k]}`, onclick: e => { const r = e.currentTarget.getBoundingClientRect(); showTip(r.left - 14, r.top + 6, [best.k, DICT[best.k]]); e.stopPropagation(); }, onblur: hideTip }, word));
+    n = rest;
+  }
+}
+
 async function guide() {
-  const [tw, sw, ec] = await Promise.all(["tw", "swat-tw", "history-tw"].map(load)), d = { tw, sw, ec };
-  const go = (k, t) => h("a", { href: "#" + k }, t), open = guideAt; guideAt = null;
-  setTimeout(() => { if (open) document.getElementById("g-" + open)?.scrollIntoView({ block: "start" }); });
-  const item = ([t, x]) => [h("dt", {}, t), h("dd", {}, x)];
-  return [h("p", { class: "lead" }, "第一次用，從這裡開始"),
+  const d = await guideData();
+  const go = (k, t) => h("a", { href: "#" + k }, t);
+  return [h("p", { class: "lead" }, "使用教學與名詞解釋"),
     h("h2", { style: "margin-top:0" }, "每天三分鐘的看法"),
     h("ol", { class: "steps" }, h("li", {}, "打開", go("tw", "台股"), "或", go("us", "美股"), "，看大字標題和「今日解析」"), h("li", {}, "到", go("mine", "自選股"), "，看自己關心的股票有沒有大漲大跌"), h("li", {}, "想加碼或賣出前，到", go("swat", "S.W.A.T."), "看條件符合幾項"), h("li", {}, "遇到大跌心慌時，到", go("echo", "歷史對照"), "看過去類似情況花多久恢復")),
     h("p", { class: "note" }, "資料是收盤後的，不是即時報價。台股約 17:23、美股約 06:37 更新，有時會晚一些。"),
     h("h2", {}, "每一頁怎麼看"),
-    h("div", { class: "faq" }, Object.entries(GUIDE).map(([k, [t, f]]) => h("details", { id: "g-" + k, open: k === open }, h("summary", {}, t), h("dl", {}, f(d).map(item)), h("p", {}, go(k, `前往 ${t === "台股、美股" ? "台股" : t}`))))),
+    h("div", { class: "faq" }, Object.entries(GUIDE).map(([k, [t, f]]) => h("details", { id: "g-" + k }, h("summary", {}, t), h("dl", {}, f(d).map(item)), h("p", {}, go(k, `前往 ${t === "台股、美股" ? "台股" : t}`))))),
     h("h2", {}, "名詞解釋"),
     h("div", { class: "faq" }, TERMS.map(([t, l]) => h("details", {}, h("summary", {}, t), h("dl", {}, l.map(item))))),
     h("h2", {}, "最容易誤會的事"),
