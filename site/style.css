@@ -114,15 +114,19 @@ td .star{min-width:38px;min-height:38px}
 .stds td:first-child{position:static}
 .chips{display:flex;gap:8px;overflow-x:auto;margin:0 -18px 16px;padding:0 18px 4px}.chips button{white-space:nowrap}.chips [aria-pressed=true]{border-color:var(--ink);font-weight:600}
 @media(min-width:760px){.two{display:grid;grid-template-columns:1fr 1fr;gap:0 44px}}
-.help{background:var(--soft);border-radius:8px;margin:-8px 0 22px;padding:0 16px}
-.help[open]{padding-bottom:8px}
-.help summary{cursor:pointer;padding:10px 0;font-weight:600;font-size:15px;color:var(--accent)}
-.help dl{margin:0 0 12px;font-size:15px;line-height:1.65}.help dt{font-weight:600;margin-top:8px}.help dd{margin:0}
-@media(min-width:760px){.help dl{columns:2;column-gap:40px}.help dt{break-after:avoid}.help dd{break-inside:avoid}}
+.help{border:1px solid var(--line);border-radius:10px;margin:-8px 0 22px;padding:0 16px;background:var(--soft)}
+.help summary{cursor:pointer;padding:11px 0;font-weight:600;font-size:15px;color:var(--ink)}
+.help summary::marker{color:var(--accent)}
+.help dl{margin:0;font-size:15px;line-height:1.65;border-top:1px solid var(--line)}
+.help dt,.faq dt{color:var(--accent);font-weight:600}
+.help dd,.faq dd{margin:0;color:var(--ink2)}
+.help dt{padding-top:11px}.help dd{padding-bottom:11px;border-bottom:1px solid var(--line)}
+.help .note{margin:0;padding:11px 0;font-size:13px}
+@media(min-width:760px){.help dl{display:grid;grid-template-columns:150px 1fr}.help dt{padding-bottom:11px;border-bottom:1px solid var(--line)}.help dd{padding-top:11px}}
 .term{font:inherit;font-weight:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cursor:help;text-decoration:underline dotted var(--accent);text-decoration-thickness:2px;text-underline-offset:4px}
 .faq{border-top:1px solid var(--axis)}.faq details{border-bottom:1px solid var(--line);scroll-margin-top:110px}
 .faq summary{cursor:pointer;padding:13px 0;font-weight:600;font-size:17px}
-.faq dl{margin:0 0 14px;max-width:44em}.faq dt{font-weight:600;margin-top:10px}.faq dd{margin:0;color:var(--ink)}
+.faq dl{margin:0 0 14px;max-width:44em}.faq dt{font-weight:600;margin-top:10px}
 dialog{border:0;border-radius:12px;background:var(--bg);color:var(--ink);padding:22px 24px;width:min(400px,calc(100vw - 36px))}
 dialog::backdrop{background:rgba(10,16,24,.55)}
 dialog h2{margin:0 0 10px}dialog form{margin-top:18px}
