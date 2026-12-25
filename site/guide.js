@@ -141,7 +141,7 @@ function quiz() {
 }
 async function start() {
   const d = await guideData(), go = (k, t) => h("a", { href: "#" + k }, t), tw = d.tw, ix = tw.indices[0], br = tw.breadth, e50 = tw.stocks.find(s => s.code === "0050"), P = (...x) => h("p", {}, ...x), cite = n => h("sup", {}, h("a", { href: START_REFS[n - 1][1], target: "_blank", rel: "noopener", "aria-label": `來源 ${n}` }, `[${n}]`));
-  const lesson = (n, t, ...k) => h("details", { class: "lesson", id: "l-" + n, open: openLessons.has(n), ontoggle: e => { if (e.target.open) openLessons.add(n); else openLessons.delete(n); } }, h("summary", {}, h("span", { class: "no" }, n), t), h("div", { class: "in" }, ...k));
+  const lesson = (n, t, ...k) => h("details", { class: "lesson", id: "l-" + n, open: openLessons.has(n), ontoggle: e => { if (e.target.open) openLessons.add(n); else openLessons.delete(n); } }, h("summary", {}, h("span", { class: "lesson-no" }, n), t), h("div", { class: "in" }, ...k));
   const row = (a, b, c) => h("tr", {}, h("td", {}, a), h("td", {}, b), h("td", {}, c));
   return [h("p", { class: "lead" }, "完全沒買過股票，從這裡開始"), P("六堂短課，每堂約兩分鐘。看完會知道怎麼開始、怎麼看這個網站，以及哪些事不要做。"),
     h("div", { class: "faq" },

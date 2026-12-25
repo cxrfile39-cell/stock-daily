@@ -68,7 +68,7 @@ async function swatStock() {
       ["自由現金流年增率", sg(f.fcfg, 0), "大於 10%", lvl(f.fcfg, v => v > 10)], ["Price/FCF", fmt(f.pfcf, 1), "小於 15 便宜；15 至 35 為合理", lvl(f.pfcf, v => v < 15, v => v <= 35)],
       ["ROIC 投入資本回報率", f.roic == null ? "–" : fmt(f.roic, 1) + "%", "大於 15%", lvl(f.roic, v => v > 15)], ["ROE", f.roe == null ? "–" : fmt(f.roe, 1) + "%", "大於 15%", lvl(f.roe, v => v > 15)],
       ["ROA", f.roa == null ? "–" : fmt(f.roa, 1) + "%", "大於 10%（科技股適用）", lvl(f.roa, v => v > 10)], ["D/E 負債比", fmt(f.de), "小於 0.5（總負債 ÷ 股東權益）", lvl(f.de, v => v < .5)],
-      ["營業利益率", f.om == null ? "–" : fmt(f.om, 1) + "%" + (f.omup === 1 ? "，連三季上升" : ""), "大於 20%", lvl(f.om, v => v > 20)]];
+      ["營業利益率", f.om == null ? "–" : fmt(f.om, 1) + "%", "大於 20%" + (f.omup === 1 ? "；目前連三季上升" : ""), lvl(f.om, v => v > 20)]];
     const known = S.filter(x => x[3] != null), okN = known.filter(x => x[3] === true).length;
     const why = w.nt === "tangle" ? "20 日線和 50 日線糾結，方向不明。" : w.nt === "drop" ? "剛出量下跌並落在 50 日線之下，還沒量縮打底。" : "還沒有任何一個階段的條件全部齊備。";
     out.replaceChildren(...[chips, ...head, h("p", { class: "lead" }, STAGE[w.st]),
