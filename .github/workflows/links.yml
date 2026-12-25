@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["scripts/events.py", "scripts/check_links.py", "site/plan.js"]
+    paths: ["scripts/events.py", "scripts/check_links.py", "site/plan.js", "site/swat.js"]
 
 permissions:
   contents: read

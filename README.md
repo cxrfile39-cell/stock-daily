@@ -21,11 +21,13 @@ GitHub 排程可能延遲。要立即更新：Actions → 每日更新 → Run w
 - 每日解析追蹤的個股：`scripts/config.py`
 - 自選股可搜尋的範圍：`scripts/universe.py`（使用者的清單只存在各自的瀏覽器）
 - 解析規則：`scripts/analyze.py`
+- S.W.A.T. 門檻與大盤預估 EPS：`scripts/swat.py` 的 `CFG`（EPS 需人工更新）
 - 歷史相似走勢：`scripts/history.py`；重大事件清單：`scripts/events.py`（每月自動檢查來源連結）
 - 投資配置規則與來源：`site/plan.js`
 
 ## 資料來源與限制
 - 行情：Yahoo Finance（透過非官方套件 yfinance，可能限流或中斷）；台股延遲時以證交所每日收盤行情補上。
+- 財報指標：Yahoo Finance，每檔約每週更新。外資台指期部位：期交所 OpenAPI，每天累積。
 - 三大法人：臺灣證券交易所。數字以抓取當下的官方資料為準，可能和當日新聞的初步數字不同。
 - 抓取失敗時保留上一次資料，該次 Actions 會標記為失敗。
 - 解析由固定規則產生。投資配置屬一般理財教育，不構成投資建議。

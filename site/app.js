@@ -174,7 +174,8 @@ async function mine() {
         : h("li", {}, h("div", { class: "nm" }, s.name, h("small", {}, `${s.code}　${s.m === "tw" ? "台股" : "美股"}`)), spark(s.spark),
           h("div", { class: "px num" }, h("b", {}, fmt(s.close)), h("span", { class: cls(s.d1) }, sg(s.d1))), star(`${s.m}:${s.code}`, s.name, paint),
           h("p", {}, `${s.trend}，近 5 日 ${sg(s.d5)}、近 20 日 ${sg(s.d20)}。RSI ${fmt(s.rsi, 0)}${s.rsi >= 70 ? "（偏熱）" : s.rsi <= 30 ? "（偏弱）" : ""}，位在一年區間的 ${fmt(s.pos52, 0)}%。`,
-            s.foreign ? `外資${s.foreign > 0 ? "買超" : "賣超"} ${fmt(Math.abs(s.foreign), 0)} 張。` : "", s.date < latest[s.m] ? `資料日期 ${s.date}。` : "")))),
+            s.foreign ? `外資${s.foreign > 0 ? "買超" : "賣超"} ${fmt(Math.abs(s.foreign), 0)} 張。` : "", s.date < latest[s.m] ? `資料日期 ${s.date}。` : "",
+            s.sw && h("a", { href: "#swat", onclick: () => { swMode = "stock"; swPick = `${s.m}:${s.code}`; } }, `S.W.A.T.：${STAGE[s.sw.st]}`))))),
       h("div", { class: "acts" }, h("button", { class: "ghost", onclick: async () => {
         const c = Mine.get().map(x => x.split(":")[1]).join(",");
         try { await navigator.clipboard.writeText(c); say("已複製。到另一個裝置，把它貼到搜尋框就能一次加入。"); } catch { say("清單：" + c); } } }, "複製清單"),
@@ -294,7 +295,7 @@ const risk = () => [h("p", { class: "lead" }, "投資風險與免責聲明"), h(
 /* ---- 路由 ---- */
 let seq = 0;
 async function route(keep) {
-  const r = { tw: () => market("tw"), us: () => market("us"), mine, plan, echo, past, risk }, k = location.hash.slice(1), key = r[k] ? k : "tw", me = ++seq;
+  const r = { tw: () => market("tw"), us: () => market("us"), mine, swat, plan, echo, past, risk }, k = location.hash.slice(1), key = r[k] ? k : "tw", me = ++seq;
   document.querySelectorAll(".tabs a").forEach(a => a.hash === "#" + key ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
   const cur = $(".tabs [aria-current]"), bar = $(".tabs"); bar.scrollLeft = cur.offsetLeft - bar.clientWidth / 2 + cur.offsetWidth / 2;
   hideTip();

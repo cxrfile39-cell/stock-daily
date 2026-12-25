@@ -106,6 +106,14 @@ td .star{min-width:38px;min-height:38px}
 .events{list-style:none;padding:0;margin:0;border-top:1px solid var(--axis)}
 .events li{padding:14px 0;border-bottom:1px solid var(--line);margin:0;scroll-margin-top:110px}.events h3{font-size:17px}.events p{margin:0 0 6px;max-width:44em}
 @media(min-width:760px){.twins{grid-template-columns:1fr 1fr}.events li{display:grid;grid-template-columns:1fr 1fr;gap:0 44px}}
+.checks{list-style:none;padding:0;margin:0}.checks li{display:grid;grid-template-columns:22px 1fr;gap:6px;margin:0;padding:8px 0;border-bottom:1px solid var(--line);line-height:1.5;font-size:15px}
+.checks small{display:block;color:var(--ink2);font-size:14px}
+.mk{font-weight:700;color:var(--ink2)}.mk.y{color:var(--accent)}
+.big{margin-bottom:18px}.big button{font-size:16px;padding:6px 16px;min-height:42px}
+.stds td{white-space:normal;vertical-align:top;line-height:1.5}.stds td:nth-child(2){min-width:92px}.stds td:last-child{white-space:nowrap;min-width:74px}
+.stds td:first-child{position:static}
+.chips{display:flex;gap:8px;overflow-x:auto;margin:0 -18px 16px;padding:0 18px 4px}.chips button{white-space:nowrap}.chips [aria-pressed=true]{border-color:var(--ink);font-weight:600}
+@media(min-width:760px){.two{display:grid;grid-template-columns:1fr 1fr;gap:0 44px}}
 dialog{border:0;border-radius:12px;background:var(--bg);color:var(--ink);padding:22px 24px;width:min(400px,calc(100vw - 36px))}
 dialog::backdrop{background:rgba(10,16,24,.55)}
 dialog h2{margin:0 0 10px}dialog form{margin-top:18px}
