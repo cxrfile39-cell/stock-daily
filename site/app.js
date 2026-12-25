@@ -306,9 +306,11 @@ async function route(keep) {
   const help = await pageHelp(key === "us" ? "tw" : key);
   if (me !== seq) return;
   view.replaceChildren(...(help ? [help] : []), ...nodes); annotate(view);
-  let y = 0; if (swFrom && swFrom.k === key) { y = swFrom.y; swFrom = null; } else if (key !== "swat") swFrom = null;
+  let y = 0; if (key === "start" && tour) { y = tour.y; tour = null; }
+  if (swFrom && swFrom.k === key) { y = swFrom.y; swFrom = null; } else if (key !== "swat") swFrom = null;
   try { y = +sessionStorage.getItem("y") || y; sessionStorage.removeItem("y"); } catch { }
   if (keep !== true) scrollTo(0, y);
+  afterRoute(key);
 }
 addEventListener("hashchange", route); route();
 load("meta").then(m => { $("#updated").textContent = `最後更新：${m.updated.slice(0, 16).replace("T", " ")}（台北時間）。每個交易日收盤後自動更新。`; }).catch(() => { });

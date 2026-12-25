@@ -53,8 +53,9 @@ async function pageHelp(k) {
   const key = "help-" + k; let seen = false;
   try { seen = localStorage.getItem(key) === "1"; if (!(k === "swat" && swFrom)) localStorage.setItem(key, "1"); } catch { }
   if (k === "swat" && swFrom) seen = true;  // 從個股點進來時直接看結果
-  return h("details", { class: "help", open: !seen }, h("summary", {}, "怎麼看這頁"), h("dl", {}, GUIDE[k][1](d).map(item)),
-    h("p", { class: "note" }, "有虛線底線的名詞，點一下會出現解釋。", h("a", { href: "#terms" }, "名詞解釋"), "、", h("a", { href: "#start" }, "新手教學")));
+  return h("div", { class: "helpwrap" }, h("details", { class: "help", open: !seen }, h("summary", {}, "怎麼看這頁"), h("dl", {}, GUIDE[k][1](d).map(item)),
+    h("p", { class: "note" }, "有虛線底線的名詞，點一下會出現解釋。", h("a", { href: "#terms" }, "看所有名詞"))),
+    goLesson(LESSON_OF[k], `新手教學第 ${LESSON_OF[k]} 課：${LESSON_NAME[LESSON_OF[k]]} ›`));
 }
 
 /* 名詞解釋：在頁面上第一次出現的名詞加上可點的解釋 */
@@ -94,6 +95,33 @@ async function terms() {
 const START_REFS = [["證交所：集中市場交易制度", "https://www.twse.com.tw/zh/products/system/trading.html"], ["證交所：盤中零股新制（2026 年 12 月 7 日起）", "https://www.twse.com.tw/staticFiles/publish/article/8a8216d6a19afd9c01a1c06da4ec040f.pdf"],
   ["美國證管會：美股交易時間", "https://www.investor.gov/additional-resources/news-alerts/alerts-bulletins/investor-bulletin-after-hours-trading"], ["FINRA：交割日說明", "https://www.finra.org/investors/insights/understanding-settlement-cycles"],
   ["中央社：債券 ETF 停徵證交稅延長", "https://www.cna.com.tw/news/afe/202612220192.aspx"], ["美國證管會：存錢與投資的順序", "https://www.investor.gov/news-alerts/investor-bulletins/12-saving-investing-tips-2012"], ["行政院：投資詐騙查證管道", "https://www.ey.gov.tw/Page/88F151FFCE5C741E/d201b094-fdc7-4d6b-9ed3-982b4c425594"]];
+/* 教學與各頁的雙向對應 */
+let tour = null, tourHead = null, lessonGo = null;  // 目前從哪一課離開、要捲到的標題、要打開的課
+const openLessons = new Set([1]);
+const LESSON_OF = { tw: 4, us: 4, past: 4, mine: 5, swat: 5, plan: 2, echo: 6, risk: 6, terms: 1 };
+const LESSON_NAME = { 1: "股票和 ETF 是什麼", 2: "開始之前，先確認三件事", 3: "怎麼買賣", 4: "跟著看一次今天的盤", 5: "怎麼看一檔股票", 6: "新手最容易賠錢的事" };
+const PAGE_USE = [["tw", "台股", "收盤後看大盤、類股和前 50 大個股"], ["us", "美股", "同上，看美國市場"], ["past", "過去日報", "翻閱以前每一天的解析"], ["mine", "自選股", "追蹤自己關心的股票"], ["swat", "S.W.A.T.", "檢查公司、估值、走勢和風險"], ["plan", "投資配置", "依財務狀況看股票和債券比例"], ["echo", "歷史對照", "大跌時看過去花多久恢復"], ["terms", "名詞解釋", "查看不懂的詞"], ["risk", "風險聲明", "了解本站的限制與風險"]];
+const goLesson = (n, ...kids) => h("a", { href: "#start", onclick: e => { e.preventDefault(); openLessons.clear(); openLessons.add(n); lessonGo = n; tour = null; if (location.hash === "#start") route(); else location.hash = "start"; } }, ...kids);
+/* 跳到其他頁的指定段落；head 是該段標題開頭或 CSS 選擇器 */
+const jump = (n, page, head, label, before) => h("button", { class: "jump", type: "button", onclick: () => { tour = { n, y: scrollY }; tourHead = head; before?.(); location.hash = page; } }, h("span", {}, label));
+const jumps = (...x) => h("div", { class: "jumps" }, h("b", {}, "到網站上看"), ...x);
+const toStock = () => { swMode = "stock"; swPick = "tw:2330"; }, toEtf = () => { swMode = "etf"; swMk = "tw"; };
+/* 每次換頁後由 route 呼叫 */
+function afterRoute(key) {
+  let bar = $("#tour");
+  if (!bar) document.body.append(bar = h("button", { id: "tour", type: "button", onclick: () => { location.hash = "start"; } }));
+  bar.hidden = !tour || key === "start"; if (tour) bar.textContent = `‹ 回第 ${tour.n} 課`;
+  document.body.classList.toggle("touring", !bar.hidden);
+  if (key === "start" && lessonGo) { const n = lessonGo; lessonGo = null; setTimeout(() => $("#l-" + n)?.scrollIntoView({ block: "start" }), 60); }
+  if (!tourHead) return;
+  const q = tourHead; tourHead = null;
+  setTimeout(() => {  // 等圖表畫完，位置才準
+    const el = q.startsWith(".") ? $(q, view) : [...view.querySelectorAll("h2,h3,summary")].find(e => !e.closest(".help") && e.textContent.includes(q));
+    if (!el) return;
+    if (el.tagName === "SUMMARY") el.parentElement.open = true;
+    el.scrollIntoView({ block: "start" }); el.classList.add("flash"); setTimeout(() => el.classList.remove("flash"), 2600);
+  }, 200);
+}
 const QUIZ = [
   ["0050 一股 90 元，想先小額試試，可以怎麼做？", ["一定要買 1 張，也就是 9 萬元", "買幾股零股就好"], 1, "零股可以從 1 股開始買。"],
   ["RSI 到了 75，代表什麼？", ["漲得比較急，短線偏熱", "明天一定會跌"], 0, "偏熱只是提醒，強勢的股票可以熱很久。"],
@@ -113,27 +141,28 @@ function quiz() {
 }
 async function start() {
   const d = await guideData(), go = (k, t) => h("a", { href: "#" + k }, t), tw = d.tw, ix = tw.indices[0], br = tw.breadth, e50 = tw.stocks.find(s => s.code === "0050"), P = (...x) => h("p", {}, ...x), cite = n => h("sup", {}, h("a", { href: START_REFS[n - 1][1], target: "_blank", rel: "noopener", "aria-label": `來源 ${n}` }, `[${n}]`));
-  const lesson = (n, t, ...k) => h("details", { class: "lesson", open: n === 1 }, h("summary", {}, h("span", { class: "no" }, n), t), h("div", { class: "in" }, ...k));
+  const lesson = (n, t, ...k) => h("details", { class: "lesson", id: "l-" + n, open: openLessons.has(n), ontoggle: e => { if (e.target.open) openLessons.add(n); else openLessons.delete(n); } }, h("summary", {}, h("span", { class: "no" }, n), t), h("div", { class: "in" }, ...k));
   const row = (a, b, c) => h("tr", {}, h("td", {}, a), h("td", {}, b), h("td", {}, c));
   return [h("p", { class: "lead" }, "完全沒買過股票，從這裡開始"), P("六堂短課，每堂約兩分鐘。看完會知道怎麼開始、怎麼看這個網站，以及哪些事不要做。"),
     h("div", { class: "faq" },
       lesson(1, "股票和 ETF 是什麼", P("買股票，就是買下一家公司的一小部分。公司賺錢，股價可能上漲，也可能發股利給你。公司變差，股價就會跌，最壞的情況會賠光。"),
-        P("ETF 是一次買進一籃子股票。例如 0050 買的是台灣 50 家大公司，買 1 股就等於每家都買一點點。"), h("p", { class: "key" }, h("b", {}, "新手重點"), "不知道怎麼挑公司時，先了解涵蓋整個市場的 ETF，會比猜哪一檔會漲容易。")),
-      lesson(2, "開始之前，先確認三件事", h("ol", { class: "steps" }, h("li", {}, "高利負債先還清，例如信用卡循環利息。", cite(6)), h("li", {}, "先存約 6 個月生活費，放在存款。", cite(6)), h("li", {}, "這筆錢 5 年內用不到，比較適合放在股票。")), P("接著到", go("plan", "投資配置"), "，選四個選單，看看和你情況接近的股票、債券比例。")),
+        P("ETF 是一次買進一籃子股票。例如 0050 買的是台灣 50 家大公司，買 1 股就等於每家都買一點點。"), h("p", { class: "key" }, h("b", {}, "新手重點"), "不知道怎麼挑公司時，先了解涵蓋整個市場的 ETF，會比猜哪一檔會漲容易。"), jumps(jump(1, "tw", "市值前 50 大", "台灣最大的 50 家公司"), jump(1, "terms", "ETF 與資產配置", "各種 ETF 的差別"))),
+      lesson(2, "開始之前，先確認三件事", h("ol", { class: "steps" }, h("li", {}, "高利負債先還清，例如信用卡循環利息。", cite(6)), h("li", {}, "先存約 6 個月生活費，放在存款。", cite(6)), h("li", {}, "這筆錢 5 年內用不到，比較適合放在股票。")), P("接著選四個選單，看看和你情況接近的股票、債券比例。"), jumps(jump(2, "plan", ".form", "選擇我的財務分類"), jump(2, "plan", "參考配置", "看股票和債券比例"))),
       lesson(3, "怎麼買賣，要付哪些錢", P("先到證券公司開戶，現在多半能用手機完成。買美股可以開海外券商，或用台灣券商的「複委託」。"),
         h("div", { class: "scroll", tabindex: 0, role: "region", "aria-label": "台股和美股交易規則" }, h("table", { class: "cmp" }, h("thead", {}, h("tr", {}, ["", "台股", "美股"].map(x => h("th", { scope: "col" }, x)))), h("tbody", {},
           row("交易時間（台灣時間）", ["9:00 至 13:30", cite(1)], ["夏令 21:30 至 4:00，冬令 22:30 至 5:00", cite(3)]), row("單位", ["1 張是 1,000 股，零股可買 1 股，9:00 起撮合", cite(2)], "1 股"), row("單日漲跌限制", ["10%", cite(1)], "沒有"), row("交割", "成交後第 2 個營業日", ["成交後第 1 個營業日", cite(4)]), row("賣出時的稅", ["股票 0.3%，股票 ETF 0.1%，債券 ETF 目前停徵", cite(5)], "價差要看是否達到海外所得申報門檻")))),
         P("買和賣都要付手續費。台股常見是成交金額的 0.1425% 再打折，部分券商有最低收費，小額買零股前先問清楚。"),
-        e50 && h("p", { class: "key" }, h("b", {}, "算算看"), `0050 收盤 ${fmt(e50.close)} 元。買 10 股約 ${fmt(e50.close * 10, 0)} 元，買 1 張約 ${fmt(e50.close * 1000, 0)} 元，都還沒加手續費。`), P("第一次下單用限價單，自己決定最高願意付多少，比較不會買貴。記得在交割日前把錢放進帳戶，沒付錢會變成違約交割，影響信用。")),
-      lesson(4, "跟著看一次今天的盤", P("用最近一次的台股收盤來練習，打開", go("tw", "台股"), "對照看："),
-        h("ol", { class: "steps" }, h("li", {}, `先看指數。加權指數 ${fmt(ix.close)}，${ix.d1 >= 0 ? "上漲" : "下跌"} ${fmt(Math.abs(ix.d1))}%。單日超過 2% 就算波動很大。`), br && h("li", {}, `再看多數股票有沒有同方向。這天 ${br.up} 檔上漲、${br.down} 檔下跌，${br.up > br.down * 1.5 ? "是普遍上漲" : br.down > br.up * 1.5 ? "是普遍下跌" : "漲跌互見"}。`), h("li", {}, `看哪個產業最強。這天是${tw.report.sectors[0].name}（${sg(tw.report.sectors[0].d1)}），最弱是${tw.report.sectors.at(-1).name}（${sg(tw.report.sectors.at(-1).d1)}）。`), h("li", {}, `最後看位置。指數目前${ix.close >= ix.ma20 && ix.close >= ix.ma60 ? "在月線和季線之上，走勢偏強" : ix.close < ix.ma20 && ix.close < ix.ma60 ? "在月線和季線之下，走勢還偏弱" : "在月線和季線之間，方向不明"}。`)),
+        e50 && h("p", { class: "key" }, h("b", {}, "算算看"), `0050 收盤 ${fmt(e50.close)} 元。買 10 股約 ${fmt(e50.close * 10, 0)} 元，買 1 張約 ${fmt(e50.close * 1000, 0)} 元，都還沒加手續費。`), P("第一次下單用限價單，自己決定最高願意付多少，比較不會買貴。記得在交割日前把錢放進帳戶，沒付錢會變成違約交割，影響信用。"), jumps(jump(3, "terms", "買賣基本功", "張、零股、限價單的意思"), jump(3, "mine", ".find", "搜尋一檔想了解的股票"))),
+      lesson(4, "跟著看一次今天的盤", P("用最近一次的台股收盤來練習。每一步都可以點按鈕，對照台股頁的實際位置："),
+        h("ol", { class: "steps" }, h("li", {}, `先看指數。加權指數 ${fmt(ix.close)}，${ix.d1 >= 0 ? "上漲" : "下跌"} ${fmt(Math.abs(ix.d1))}%。單日超過 2% 就算波動很大。`, jump(4, "tw", ".quotes", "看指數數字")), br && h("li", {}, `再看多數股票有沒有同方向。這天 ${br.up} 檔上漲、${br.down} 檔下跌，${br.up > br.down * 1.5 ? "是普遍上漲" : br.down > br.up * 1.5 ? "是普遍下跌" : "漲跌互見"}。`, jump(4, "tw", "漲跌家數與類股", "看漲跌家數")), h("li", {}, `看哪個產業最強。這天是${tw.report.sectors[0].name}（${sg(tw.report.sectors[0].d1)}），最弱是${tw.report.sectors.at(-1).name}（${sg(tw.report.sectors.at(-1).d1)}）。`, jump(4, "tw", "市值前 50 大", "看各產業的顏色")), h("li", {}, `最後看位置。指數目前${ix.close >= ix.ma20 && ix.close >= ix.ma60 ? "在月線和季線之上，走勢偏強" : ix.close < ix.ma20 && ix.close < ix.ma60 ? "在月線和季線之下，走勢還偏弱" : "在月線和季線之間，方向不明"}。`, jump(4, "tw", "指數走勢", "看走勢圖"))),
         h("p", { class: "key" }, h("b", {}, "新手重點"), "一天的漲跌不重要。連續看兩三個星期，才會開始有感覺。")),
-      lesson(5, "怎麼看一檔股票", P("問自己三個問題，順序不要反過來："), h("ol", { class: "steps" }, h("li", {}, h("b", {}, "這家公司好嗎？"), "看它有沒有持續賺錢，現金流是不是正的。"), h("li", {}, h("b", {}, "現在貴不貴？"), "看本益比和 PEG。好公司買太貴也會賠。"), h("li", {}, h("b", {}, "走勢還在跌嗎？"), "看股價在年線之上還是之下。")), P("這三題就是 S.W.A.T. 的 S 和 W。拿", swLink("tw:2330", "台積電"), "練習看看，每個虛線底線的名詞都可以點。")),
-      lesson(6, "新手最容易賠錢的事", h("ul", {}, h("li", {}, "借錢買股票，或把生活費拿來投資。"), h("li", {}, "全部買同一檔。"), h("li", {}, "漲很多才追，一跌就慌著賣。"), h("li", {}, "只看配息高就買。"), h("li", {}, "沒想好賠多少要賣。")),
+      lesson(5, "怎麼看一檔股票", P("問自己三個問題，順序不要反過來。按鈕會用台積電示範："), h("ol", { class: "steps" }, h("li", {}, h("b", {}, "這家公司好嗎？"), "看它有沒有持續賺錢，現金流是不是正的。", jump(5, "swat", "S：基本面", "看台積電的基本面", toStock)), h("li", {}, h("b", {}, "現在貴不貴？"), "看本益比和 PEG。好公司買太貴也會賠。", jump(5, "swat", ".stds", "看台積電的 PEG", toStock)), h("li", {}, h("b", {}, "走勢還在跌嗎？"), "看股價在年線之上還是之下。", jump(5, "swat", "W：均線", "看台積電的均線", toStock))), P("這三題就是 S.W.A.T. 的 S 和 W。之後把關心的股票加入自選股，點名稱就能做同樣的檢查。"), jumps(jump(5, "mine", ".find", "加入我的第一檔自選股"), jump(5, "swat", "三階段加碼條件", "大盤 ETF 的檢查表", toEtf))),
+      lesson(6, "新手最容易賠錢的事", h("ul", {}, h("li", {}, "借錢買股票，或把生活費拿來投資。"), h("li", {}, "全部買同一檔。", jump(6, "plan", "執行時的建議", "看分散投資的建議")), h("li", {}, "漲很多才追，一跌就慌著賣。", jump(6, "echo", "重大事件後", "看過去大跌後花多久恢復")), h("li", {}, "只看配息高就買。"), h("li", {}, "沒想好賠多少要賣。", jump(6, "swat", "T：風險控管", "看停損和風報比", toStock))),
         h("p", { class: "warn" }, h("b", {}, "小心投資詐騙"), "「保證獲利」、「老師帶單」、「加 LINE 領飆股」都是詐騙。不要匯款到個人帳戶。有疑問打 165，或打 02-2737-3434 查詢是不是合法業者。", cite(7)))),
     h("h2", {}, "小測驗"), quiz(),
     h("h2", {}, "之後每天三分鐘"), h("ol", { class: "steps" }, h("li", {}, "打開", go("tw", "台股"), "或", go("us", "美股"), "，看大字標題和「今日解析」"), h("li", {}, "到", go("mine", "自選股"), "，看關心的股票有沒有大漲大跌"), h("li", {}, "想加碼或賣出前，到", go("swat", "S.W.A.T."), "看條件符合幾項"), h("li", {}, "遇到大跌心慌時，到", go("echo", "歷史對照"), "看過去花多久恢復")),
     P("資料是收盤後的，不是即時報價。每一頁最上方都有「怎麼看這頁」，看不懂的詞可以查", go("terms", "名詞解釋"), "。"),
+    h("h2", {}, "每一頁對應哪一課"), h("ul", { class: "map" }, PAGE_USE.map(([k, n, u]) => h("li", {}, h("div", {}, go(k, n), h("small", {}, u)), goLesson(LESSON_OF[k], `第 ${LESSON_OF[k]} 課`)))),
     h("h2", {}, "參考資料"), h("ol", { class: "refs" }, START_REFS.map(([n, u]) => h("li", {}, h("a", { href: u, target: "_blank", rel: "noopener" }, n)))), h("p", { class: "note" }, "規則查核日期：2026 年 12 月 26 日。制度可能修改，下單前以券商和主管機關公告為準。")];
 }
 const guide = start;  // 舊的教學網址
