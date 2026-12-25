@@ -3,6 +3,7 @@ import datetime as dt
 import json
 import sys
 import time
+from collections import Counter
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -38,11 +39,15 @@ def download(symbols):
                 col = df[x]["Close"].dropna()
             except KeyError:
                 continue
-            if len(col) >= 65:
+            if len(col) < 65:
+                print("bars", x, len(col))
+            else:
                 got[x] = [(k.date(), float(v)) for k, v in col.items()]
     miss = [x for x in symbols if x not in got]
     if miss:
         print("missing:", miss)
+    for d, n in Counter(r[-1][0] for r in got.values()).most_common():
+        print("最後日期", d, n, [k for k in got if got[k][-1][0] == d][:8])
     return got
 
 
