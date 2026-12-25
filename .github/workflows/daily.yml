@@ -28,6 +28,9 @@ jobs:
   update:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    outputs:
+      pages: ${{ steps.pages.outputs.type }}
+      data: ${{ steps.data.outcome }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -60,8 +63,23 @@ jobs:
         uses: actions/upload-pages-artifact@v5
         with:
           path: site
-      - if: steps.pages.outputs.type == 'workflow'
+
+  deploy:
+    needs: update
+    if: needs.update.outputs.pages == 'workflow'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
         uses: actions/deploy-pages@v5
-      - name: 資料抓取失敗時標記為失敗
-        if: steps.data.outcome == 'failure'
-        run: exit 1
+
+  # 網站照常發布，但抓不到資料時讓這次執行顯示為失敗，方便察覺
+  data-check:
+    needs: update
+    if: needs.update.outputs.data == 'failure'
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "::error::行情抓取失敗，網站保留上一次資料" && exit 1
