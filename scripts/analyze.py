@@ -1,5 +1,6 @@
 """技術指標與文字解析。純函式，不連網，方便測試。"""
 import math
+import re
 from statistics import median
 
 SRC = {
@@ -68,6 +69,12 @@ def updown(x):
     return f"上漲 {abs(x):.2f}%" if x > 0 else f"下跌 {abs(x):.2f}%" if x < 0 else "持平"
 
 
+def space(t):
+    """中文與英數字之間補空格。"""
+    t = re.sub(r"([\u4e00-\u9fff])([A-Za-z0-9])", r"\1 \2", t)
+    return re.sub(r"([A-Za-z0-9%])([\u4e00-\u9fff])", r"\1 \2", t)
+
+
 def yi(x):
     """元 → 億元文字"""
     return f"{'買超' if x >= 0 else '賣超'} {abs(x) / 1e8:,.1f} 億元"
@@ -131,7 +138,7 @@ def report(mk, idx, stocks, macro, inst=None, adr=None):
             t += f"VIX 收 {v['close']:.2f}，水準{lv}。"
         if y:
             bp = y["chg"] * 100
-            t += f"10 年期公債殖利率 {y['close']:.2f}%，單日變動 {s(bp, 0, ' 個基點')}。"
+            t += f"10 年期公債殖利率 {y['close']:.2f}%，{'與前一日持平' if round(bp) == 0 else '單日變動 ' + s(bp, 0, ' 個基點')}。"
     else:
         if fx:
             w = "台幣貶值" if fx["d20"] > 0 else "台幣升值"
@@ -152,4 +159,8 @@ def report(mk, idx, stocks, macro, inst=None, adr=None):
         watch.append(f"RSI 在 70 以上（短線偏熱）：{'、'.join(hot[:6])}{' 等' if len(hot) > 6 else ''}。")
     if cold:
         watch.append(f"RSI 在 30 以下（短線偏弱）：{'、'.join(cold[:6])}{' 等' if len(cold) > 6 else ''}。")
+    headline = space(headline)
+    watch = [space(w) for w in watch]
+    for x in out:
+        x["text"] = space(x["text"])
     return {"headline": headline, "sections": out, "watch": watch, "sectors": sec, "up": up, "down": dn}

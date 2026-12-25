@@ -34,7 +34,7 @@ jobs:
         with:
           python-version: "3.13"
       - run: pip install -q -r requirements.txt pytest
-      - run: python -m pytest -q tests
+      - run: python -m pytest -q tests && node tests/plan.test.js
       - name: 抓取行情並產生解析
         id: data
         continue-on-error: true

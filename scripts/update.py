@@ -81,6 +81,7 @@ def institutions(day):
     j = twse("BFI82U", type="day", dayDate=d)
     if j and str(j.get("date")) == d:
         row = {r[0]: num(r[3]) for r in j["data"]}
+        print("BFI82U", d, row)
         total = {
             "dealer": sum(v for k, v in row.items() if k.startswith("自營商")),
             "trust": row["投信"],
