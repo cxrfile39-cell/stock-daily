@@ -57,10 +57,10 @@ def settled(rows, mk):
     return [r for r in rows if r[0] < now.date() or (r[0] == now.date() and now.time() >= t)]
 
 
-def twse(path, **params):
+def twse(path, base="fund", **params):
     for i in range(3):
         try:
-            r = requests.get(f"https://www.twse.com.tw/rwd/zh/fund/{path}", params={**params, "response": "json"},
+            r = requests.get(f"https://www.twse.com.tw/rwd/zh/{base}/{path}", params={**params, "response": "json"},
                              headers={"User-Agent": "Mozilla/5.0 (stock-daily)"}, timeout=30)
             j = r.json()
             return j if j.get("stat") == "OK" else None
@@ -93,6 +93,43 @@ def institutions(day):
         col = next(i for i, f in enumerate(j["fields"]) if f.startswith("外陸資買賣超股數"))
         per = {r[0].strip(): round(num(r[col]) / 1000) for r in j["data"]}
     return total, per
+
+
+def twse_closes(day):
+    """證交所每日收盤行情，用來補 Yahoo 尚未更新的個股。"""
+    d = day.strftime("%Y%m%d")
+    j = twse("MI_INDEX", base="afterTrading", date=d, type="ALLBUT0999")
+    if not j or str(j.get("date")) != d:
+        return {}
+    for tb in j.get("tables", []):
+        f = tb.get("fields") or []
+        if "證券代號" in f and "收盤價" in f:
+            a, b = f.index("證券代號"), f.index("收盤價")
+            out = {}
+            for r in tb["data"]:
+                try:
+                    out[r[a].strip()] = float(r[b].replace(",", ""))
+                except ValueError:  # 當日無成交顯示為 --
+                    pass
+            return out
+    return {}
+
+
+def fill_tw(px):
+    """只在缺少的剛好是最近一個交易日時補上，不跨日猜測。"""
+    ix = settled(px.get(INDICES["tw"][0][0], []), "tw")
+    if len(ix) < 2:
+        return
+    last, prev = ix[-1][0], ix[-2][0]
+    lag = [(s, c) for s, c, *_ in STOCKS["tw"] if (r := settled(px.get(s, []), "tw")) and r[-1][0] == prev]
+    if not lag:
+        return
+    off = twse_closes(last)
+    for sym, code in lag:
+        if code in off:
+            px[sym] = settled(px[sym], "tw") + [(last, off[code])]
+            print("證交所收盤價補上", code, off[code])
+    time.sleep(4)
 
 
 def write(p, obj):
@@ -142,6 +179,7 @@ def build(mk, px, macro, adr):
 def main():
     syms = [s for m in INDICES.values() for s, _ in m] + list(MACRO) + [s[0] for m in STOCKS.values() for s in m]
     px = download(syms)
+    fill_tw(px)
     macro = {k: {"name": n, **A.metrics([v for _, v in settled(px[k], "us")])} for k, n in MACRO.items() if k in px}
     adr = None
     a, b = settled(px.get("TSM", []), "us"), settled(px.get("2330.TW", []), "tw")

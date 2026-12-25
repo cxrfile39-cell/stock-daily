@@ -4,6 +4,7 @@ from statistics import median
 
 SRC = {
     "yahoo": {"name": "Yahoo Finance 行情", "url": "https://finance.yahoo.com/"},
+    "mi": {"name": "證交所 每日收盤行情（補足 Yahoo 未更新者）", "url": "https://www.twse.com.tw/zh/trading/historical/mi-index.html"},
     "bfi": {"name": "證交所 三大法人買賣金額統計表", "url": "https://www.twse.com.tw/zh/trading/foreign/bfi82u.html"},
     "t86": {"name": "證交所 三大法人買賣超日報", "url": "https://www.twse.com.tw/zh/trading/foreign/t86.html"},
 }
