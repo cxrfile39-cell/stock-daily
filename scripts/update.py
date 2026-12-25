@@ -12,6 +12,7 @@ import yfinance as yf
 
 sys.path.insert(0, str(Path(__file__).parent))
 import analyze as A
+import history as H
 import universe as U
 from config import INDICES, MACRO, MARKET_NAME, STOCKS
 
@@ -51,6 +52,11 @@ def download(symbols, tries=3, wait=20, quiet=False):
     for d, n in [] if quiet else Counter(r[-1][0] for r in got.values()).most_common():
         print("最後日期", d, n, [k for k in got if got[k][-1][0] == d][:8])
     return got
+
+
+def full_history(sym, mk):
+    df = yf.download(sym, period="max", interval="1d", auto_adjust=False, progress=False, multi_level_index=False)
+    return settled([(k.date(), float(v)) for k, v in df["Close"].dropna().items()], mk)
 
 
 def settled(rows, mk):
@@ -208,6 +214,17 @@ def main():
     index.sort(key=lambda x: (x["date"], x["market"]), reverse=True)
     write(ipath, index)
     write(DATA / "meta.json", {"updated": dt.datetime.now(TPE).isoformat(timespec="minutes"), "macro": macro, "sources": A.SRC})
+    for mk, _ in todo:
+        try:
+            sym, name = INDICES[mk][0]
+            rows_h = full_history(sym, mk)
+            if rows_h[-1][0] != settled(px[sym], mk)[-1][0]:
+                raise ValueError(f"完整歷史只到 {rows_h[-1][0]}")
+            res = H.build(mk, name, rows_h)
+            write(DATA / f"history-{mk}.json", res)
+            print("歷史對照", mk, res["from"], res["days"], res["summary"], [(m["start"], m["end"], m["gap"], m["cor"], m["a60"], m["events"]) for m in res["matches"]], "事件", len(res["events"]))
+        except Exception as e:  # noqa: BLE001
+            print("歷史對照", mk, "failed:", repr(e))
     for mk, per in todo:
         try:
             ix = settled(px[INDICES[mk][0][0]], mk)

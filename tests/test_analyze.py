@@ -36,3 +36,30 @@ def test_pool_filters_warrants():
 
 def test_unsplit():
     assert [round(v, 2) for _, v in A.unsplit([(1, 100.0), (2, 104.0), (3, 26.0), (4, 27.0)])] == [25, 26, 26, 27]
+
+
+def _days(n):
+    import datetime as dt
+    return [dt.date(2000, 1, 1) + dt.timedelta(days=i) for i in range(n)]
+
+
+def test_analog_finds_planted_copy():
+    import random
+    import history as H
+    rnd = random.Random(1)
+    c = [100.0]
+    for _ in range(1499):
+        c.append(c[-1] * (1 + rnd.gauss(0, .01)))
+    k = [c[i + 1] / c[i] for i in range(400, 460)]
+    for r in k:  # 把第 400 天起的走勢接到最後
+        c.append(c[-1] * r)
+    a = H.analogs(_days(len(c)), c)
+    assert a["matches"][0]["start"] == _days(401)[400].isoformat() and a["matches"][0]["gap"] == 0
+    assert a["matches"][0]["path"][60] == 0 and len(a["matches"][0]["path"]) == 121
+
+
+def test_reaction():
+    import history as H
+    d, c = _days(200), [100.0] * 10 + [90.0] * 5 + [80.0] * 5 + [101.0] * 180
+    r = H.reaction(d, c, d[10].isoformat())
+    assert (r["d1"], r["low"], r["rec"]) == (-10, -20, 11)

@@ -1,0 +1,23 @@
+name: 檢查來源連結
+
+on:
+  schedule:
+    - cron: "7 3 3 * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["scripts/events.py", "scripts/check_links.py", "site/plan.js"]
+
+permissions:
+  contents: read
+
+jobs:
+  links:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: pip install -q requests && python scripts/check_links.py
