@@ -1,0 +1,27 @@
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+import analyze as A
+
+
+def test_metrics():
+    c = [100 + i for i in range(80)]
+    m = A.metrics(c)
+    assert m["close"] == 179 and m["ma20"] == 169.5 and m["ma60"] == 149.5
+    assert m["rsi"] == 100 and m["pos52"] == 100 and A.trend(m) == "站上月線與季線"
+    assert A.rsi([5.0] * 30) == 50
+
+
+def test_wilder_rsi_known_series():
+    # StockCharts 公開的 RSI 教學數列，第一個 14 日值約 70.5
+    v = [44.3389, 44.0902, 44.1497, 43.6124, 44.3278, 44.8264, 45.0955, 45.4245, 45.8433, 46.0826, 45.8931, 46.0328, 45.6140, 46.2820, 46.2820]
+    assert abs(A.rsi(v) - 70.5) < .1
+
+
+def test_report_divergence():
+    m = A.metrics([100 + i % 5 for i in range(80)])
+    st = [{"name": n, "sector": "半導體", **m, "d1": d, "foreign": f} for n, d, f in (("甲", -1, 5), ("乙", -2, -9), ("丙", 1, 0))]
+    r = A.report("tw", [{"name": "加權指數", **m, "d1": .5}], st, {}, {"total": -2e8, "foreign": -3e8, "trust": 1e8, "dealer": 0})
+    txt = "".join(x["text"] for x in r["sections"])
+    assert "少數權值股" in txt and "賣超 2.0 億元" in txt and "9 張" in txt

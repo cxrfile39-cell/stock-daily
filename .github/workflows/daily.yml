@@ -1,0 +1,62 @@
+name: 每日更新
+
+on:
+  schedule:
+    # 台北時間週一至週五 17:23：台股收盤、三大法人資料公布後
+    - cron: "23 9 * * 1-5"
+    # 台北時間週二至週六 06:37：美股收盤後（冬令與夏令皆適用）
+    - cron: "37 22 * * 1-5"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["site/**", "scripts/**", "requirements.txt", ".github/workflows/daily.yml"]
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: daily
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: pip install -q -r requirements.txt pytest
+      - run: python -m pytest -q tests
+      - name: 抓取行情並產生解析
+        id: data
+        continue-on-error: true
+        run: python scripts/update.py
+      - name: 存回 GitHub
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add site/data
+          git diff --cached --quiet || git commit -m "data: $(TZ=Asia/Taipei date '+%F %H:%M') 更新"
+          git pull --rebase origin main
+          git push origin HEAD:main
+      - name: 檢查 GitHub Pages 是否已啟用
+        id: pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          type=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type 2>/dev/null) || type=none
+          echo "type=$type" >> "$GITHUB_OUTPUT"
+          [ "$type" = workflow ] || echo "::notice::尚未啟用 GitHub Pages（Settings → Pages → Source 選 GitHub Actions），略過部署"
+      - if: steps.pages.outputs.type == 'workflow'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      - if: steps.pages.outputs.type == 'workflow'
+        uses: actions/deploy-pages@v5
+      - name: 資料抓取失敗時標記為失敗
+        if: steps.data.outcome == 'failure'
+        run: exit 1
