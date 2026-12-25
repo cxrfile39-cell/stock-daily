@@ -174,5 +174,15 @@ main h2,main h3,main summary,.quotes,.form,.find,.stds,.lesson{scroll-margin-top
 .map{list-style:none;padding:0;border-top:1px solid var(--line);max-width:46em}.map li{display:flex;justify-content:space-between;align-items:center;gap:14px;border-bottom:1px solid var(--line);padding:10px 0;margin:0}
 .map small{display:block;color:var(--ink2);font-size:14px;line-height:1.5}.map li>a{white-space:nowrap}
 .helpwrap{margin-bottom:20px}.helpwrap>a{font-size:14px;text-decoration:none}
-.quotes small{display:block;font-size:13px;line-height:1.45;color:var(--ink2);margin-top:2px}
-.mean{margin:14px 0 0}.mean dd .now{display:block;color:var(--ink);margin-top:3px}
+.quotes span{font-size:15px;font-weight:700;color:var(--accent)}
+.quotes b{font-size:24px}
+.quotes small{display:block;font-size:12.5px;line-height:1.45;color:var(--ink2);margin-top:3px;font-weight:400}
+.quotes .term{color:inherit;font-weight:inherit}
+/* 說明是附屬內容：平時只是一行小連結，展開後以左側細線縮排 */
+.mean{margin:10px 0 0;border:0;background:none;padding:0;border-radius:0}
+.mean summary{display:inline-flex;align-items:center;gap:7px;list-style:none;padding:6px 0;font-size:14px;font-weight:400;color:var(--ink2);text-decoration:underline;text-underline-offset:4px;text-decoration-color:var(--axis)}
+.mean summary::-webkit-details-marker{display:none}
+.mean summary::before{content:"?";display:inline-flex;align-items:center;justify-content:center;width:19px;height:19px;border:1.5px solid var(--axis);border-radius:50%;font-size:12px;font-weight:700}
+.mean dl{border:0;border-left:3px solid var(--line);padding-left:14px;margin-top:6px;font-size:14.5px}
+.mean dt{color:var(--ink);font-size:15px}.mean dd:last-child,.mean dt:last-of-type{border-bottom:0}
+.mean dd .now{display:block;color:var(--ink);margin-top:3px}
