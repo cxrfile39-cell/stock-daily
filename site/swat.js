@@ -9,7 +9,9 @@ const COND = {
 const EXIT = { tp: "移動停利：RSI 曾超過 80、MACD 紅柱縮短，且收盤跌破 20 日線", sl: "停損：帶量跌破 50 日線，三天內沒有站回" };
 const swRefs = () => h("p", { class: "src" }, "指標與門檻：S.W.A.T. 策略文件（2026 年 12 月版）。資料來源：", [["Yahoo Finance", "https://finance.yahoo.com/"], ["證交所", "https://www.twse.com.tw/zh/trading/historical/fmtqik.html"], ["期交所 OpenAPI", "https://openapi.taifex.com.tw/"]].flatMap(([n, u], i) => [i ? "、" : "", h("a", { href: u, target: "_blank", rel: "noopener" }, n)]));
 const mark = ok => h("span", { class: "mk " + (ok === true ? "y" : ok === false ? "n" : "") , "aria-label": ok === true ? "符合" : ok === false ? "未達" : "僅供參考" }, ok === true ? "✓" : ok === false ? "✗" : "–");
-const check = (t, v, ok) => h("li", {}, mark(ok), h("div", {}, t, v != null && h("small", {}, v)));
+const check = (t, v, ok) => h("li", { class: ok === true ? "yes" : ok === false ? "no" : "na" }, mark(ok), h("div", {}, t, v != null && h("small", {}, v)), h("span", { class: "tag" }, ok === true ? "符合" : ok === false ? "未達" : "參考"));
+/* 階段標題：符合幾項的進度 */
+const stageHead = (t, oks) => { const n = oks.filter(Boolean).length, all = n === oks.length; return h("div", { class: "stage" + (all ? " all" : "") }, h("h3", {}, t), h("span", { class: "cnt" }, all ? "全部符合" : `符合 ${n}／${oks.length}`), h("div", { class: "prog", "aria-hidden": "true" }, oks.map((_, i) => h("i", { class: i < n ? "on" : null })))); };
 
 async function swatEtf() {
   const [d, meta] = await Promise.all([load("swat-" + swMk), load("meta")]);
@@ -23,7 +25,7 @@ async function swatEtf() {
     h("div", { class: "quotes" }, [["股票風險溢酬 ERP", d.erp + "%"], ["預估本益比", d.pe + " 倍"], ["美國 10 年期公債", d.y10 + "%"], ["VIX", vix ? fmt(vix.close) : "–"], ...d.etf.map(e => [e.code, fmt(e.px)])].map(([t, v]) => h("div", {}, h("span", {}, t), h("b", {}, v)))),
     h("p", { style: "margin-top:14px;max-width:44em" }, `ERP 是「1 ÷ 預估本益比」減去美國 10 年期公債殖利率，越高代表股票相對便宜。這裡假設 2027 年大盤每股盈餘為 ${fmt(d.eps, 0)}。`,
       d.epsHi ? h("b", {}, `如果改用樂觀的 ${fmt(d.epsHi, 0)}，ERP 會變成 ${d.erpHi}%，落在「${d.zoneHi}」。`) : "", d.epsHi ? "兩種假設的結論差很多，本頁一律採保守值判斷。" : ""),
-    h("h2", {}, "三階段加碼條件"), h("div", { class: "cols" }, d.shots.map(s => h("div", {}, h("h3", {}, `${s.name}（戰備現金 ${s.pct}%）`), h("ul", { class: "checks" }, s.rows.map(r => check(r.t, r.v, r.ok === true)))))),
+    h("h2", {}, "三階段加碼條件"), h("div", { class: "cols" }, d.shots.map(s => h("div", {}, stageHead(`${s.name}（戰備現金 ${s.pct}%）`, s.rows.map(r => r.ok === true)), h("ul", { class: "checks" }, s.rows.map(r => check(r.t, r.v, r.ok === true)))))),
     h("h2", {}, "其他觀察指標"), h("ul", { class: "checks two" }, d.more.map(r => check(r.t, r.v, r.ok))),
     tw && h("p", { class: "note" }, "台指選擇權波動率（VIXTWN）目前無法自動取得，文件建議 35 以上才算恐慌極值，可到", h("a", { href: "https://www.taifex.com.tw/cht/7/vixMinNew", target: "_blank", rel: "noopener" }, "期交所網站"), "查看。外資期貨空單從 2026 年 12 月 24 日開始累積，滿 5 天後才會判斷是否大幅回補。"),
     h("h2", {}, "ERP 對照的指數位置"), h("div", { class: "scroll", tabindex: 0, role: "region", "aria-label": "ERP 對照表" }, h("table", {}, h("thead", {}, h("tr", {}, ["區間", "ERP", d.epsHi ? "指數（保守）" : "指數", d.epsHi && "指數（樂觀）", ...d.etf.map(e => e.code + " 參考價")].filter(Boolean).map(t => h("th", { scope: "col" }, t)))),
@@ -38,7 +40,7 @@ async function swatEtf() {
 
 const lvl = (v, ok, mid) => v == null ? null : ok(v) ? true : mid?.(v) ? "mid" : false;
 function sRow(t, v, std, r) {
-  return h("tr", {}, h("td", {}, t, h("small", {}, std)), h("td", {}, v), h("td", {}, r === "mid" ? "合理" : typeof r === "string" ? r : r == null ? "無資料" : h("span", {}, mark(r), r ? " 符合" : " 未達")));
+  return h("tr", {}, h("td", {}, t, h("small", {}, std)), h("td", {}, v), h("td", {}, r === "mid" ? h("span", { class: "res" }, "合理") : r == null ? "無資料" : h("span", { class: "res " + (r === true ? "yes" : r === false ? "no" : "") }, typeof r === "string" ? r : [mark(r), r ? "符合" : "未達"])));
 }
 async function swatStock() {
   const [tw, us, ftw, fus] = await Promise.all(["pool-tw", "pool-us", "fund-tw", "fund-us"].map(load));
@@ -68,7 +70,7 @@ async function swatStock() {
     out.replaceChildren(...[chips, ...head, h("p", { class: "lead" }, STAGE[w.st]),
       w.st === 5 ? h("div", { class: "first" }, w.ex.map(x => h("p", {}, EXIT[x]))) : w.st === 4 ? h("p", {}, why) : null,
       f.turn ? h("p", { class: "warn" }, h("b", {}, "基本面警訊"), "自由現金流由正轉負。文件把它列為撤退條件之一。") : null,
-      h("h2", {}, "各階段條件"), h("div", { class: "cols" }, ["c1", "c2", "c3"].map(c => h("div", {}, h("h3", {}, COND[c][0]), h("ul", { class: "checks" }, COND[c][1].map((t, i) => check(t, null, w[c][i] === "1")))))),
+      h("h2", {}, "各階段條件"), h("div", { class: "cols" }, ["c1", "c2", "c3"].map(c => h("div", {}, stageHead(COND[c][0], [...w[c]].map(x => x === "1")), h("ul", { class: "checks" }, COND[c][1].map((t, i) => check(t, null, w[c][i] === "1")))))),
       h("h2", {}, "S：基本面與估值"), h("p", {}, f.asof ? (f.fin ? "金融業沒有營業利益科目，現金流、ROIC 和負債比不適用，只列可比較的項目。" : `有資料的 ${known.length} 項中，${okN} 項符合標準。財報截至 ${f.asof}。`) : "這檔是 ETF 或沒有財報資料，請改看走勢指標。"),
       f.asof && h("table", { class: "stds" }, h("tbody", {}, S.filter(x => !f.fin || x[3] != null).map(x => sRow(...x)))),
       h("h2", {}, "W：均線與量價"), h("table", { class: "stds" }, h("tbody", {},

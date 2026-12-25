@@ -108,9 +108,14 @@ td .star{min-width:38px;min-height:38px}
 .events{list-style:none;padding:0;margin:0;border-top:1px solid var(--axis)}
 .events li{padding:14px 0;border-bottom:1px solid var(--line);margin:0;scroll-margin-top:110px}.events h3{font-size:17px}.events p{margin:0 0 6px;max-width:44em}
 @media(min-width:760px){.twins{grid-template-columns:1fr 1fr}.events li{display:grid;grid-template-columns:1fr 1fr;gap:0 44px}}
-.checks{list-style:none;padding:0;margin:0}.checks li{display:grid;grid-template-columns:22px 1fr;gap:6px;margin:0;padding:8px 0;border-bottom:1px solid var(--line);line-height:1.5;font-size:15px}
+.checks{list-style:none;padding:0;margin:0}.checks li{display:grid;grid-template-columns:22px 1fr auto;gap:10px;align-items:start;margin:0;padding:9px 0;border-bottom:1px solid var(--line);line-height:1.5;font-size:15px}
 .checks small{display:block;color:var(--ink2);font-size:14px}
-.mk{font-weight:700;color:var(--ink2)}.mk.y{color:var(--accent)}
+.mk{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;border:1.5px solid var(--axis);color:var(--ink2);font-size:12px;font-weight:700;line-height:1;flex:none}
+.mk.y{background:var(--s1);border-color:var(--s1);color:#fff;font-size:14px}
+.stage{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:baseline;margin-bottom:6px}.stage h3{margin:0}
+.cnt{font-size:14px;font-weight:600;color:var(--ink)}.stage.all .cnt{background:var(--s1);color:#fff;border-radius:4px;padding:1px 8px}
+.prog{grid-column:1/-1;display:flex;gap:3px}.prog i{flex:1;height:6px;border-radius:3px;background:var(--line)}.prog i.on{background:var(--s1)}
+.res{display:inline-flex;align-items:center;gap:6px}.res.yes{color:var(--ink);font-weight:600}.res.no{color:var(--ink2)}
 .big{margin-bottom:18px}.big button{font-size:16px;padding:6px 16px;min-height:42px}
 .stds td{white-space:normal;vertical-align:top;line-height:1.5}.stds td:nth-child(2){min-width:92px}.stds td:last-child{white-space:nowrap;min-width:74px}
 .stds td:first-child{position:static}
@@ -142,5 +147,6 @@ footer p{margin:0 0 4px}
 
 td.up,.up{color:var(--up)}td.dn,.dn{color:var(--down)}
 td small{color:var(--ink2)}.past small{color:var(--ink2)}
-.checks li>div{color:var(--ink)}.first h3{color:var(--up)}
+.checks li.yes>div{color:var(--ink);font-weight:600}.checks small{font-weight:400}.checks li.no>div,.checks li.na>div{color:var(--ink2)}
+.tag{font-size:13px;line-height:1.7;color:var(--ink2)}.yes>.tag{color:var(--accent);font-weight:700}.first h3{color:var(--up)}
 .stds td:first-child{color:var(--ink)}.past button{font-weight:500}
