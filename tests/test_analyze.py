@@ -25,3 +25,10 @@ def test_report_divergence():
     r = A.report("tw", [{"name": "加權指數", **m, "d1": .5}], st, {}, {"total": -2e8, "foreign": -3e8, "trust": 1e8, "dealer": 0})
     txt = "".join(x["text"] for x in r["sections"])
     assert "少數權值股" in txt and "賣超 2.0 億元" in txt and "9 張" in txt
+
+
+def test_pool_filters_warrants():
+    import universe as U
+    r = U.twse_list([("2330", "台積電", 9.0, 1.0), ("030001", "權證", 99.0, 1.0), ("00878", "ETF", 5.0, 1.0), ("9999", "無成交", 0.0, None)])
+    assert [x[0] for x in r] == ["2330", "00878"]
+    assert U.flt("1,234.5") == 1234.5 and U.flt("--") is None

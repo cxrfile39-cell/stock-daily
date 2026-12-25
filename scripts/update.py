@@ -12,6 +12,7 @@ import yfinance as yf
 
 sys.path.insert(0, str(Path(__file__).parent))
 import analyze as A
+import universe as U
 from config import INDICES, MACRO, MARKET_NAME, STOCKS
 
 DATA = Path(__file__).resolve().parent.parent / "site" / "data"
@@ -20,15 +21,15 @@ TPE, NY = ZoneInfo("Asia/Taipei"), ZoneInfo("America/New_York")
 CLOSE = {"tw": (TPE, dt.time(13, 45)), "us": (NY, dt.time(16, 20))}
 
 
-def download(symbols):
+def download(symbols, tries=3, wait=20, quiet=False):
     """回傳 {代號: [(date, close), ...]}，缺漏的重試三次。"""
     got = {}
-    for i in range(3):
+    for i in range(tries):
         todo = [x for x in symbols if x not in got]
         if not todo:
             break
         if i:
-            time.sleep(20 * i)
+            time.sleep(wait * i)
         try:
             df = yf.download(todo, period="15mo", interval="1d", auto_adjust=False, group_by="ticker", threads=2, progress=False)
         except Exception as e:  # noqa: BLE001
@@ -40,13 +41,14 @@ def download(symbols):
             except KeyError:
                 continue
             if len(col) < 65:
-                print("bars", x, len(col))
+                if not quiet:
+                    print("bars", x, len(col))
             else:
                 got[x] = [(k.date(), float(v)) for k, v in col.items()]
     miss = [x for x in symbols if x not in got]
     if miss:
-        print("missing:", miss)
-    for d, n in Counter(r[-1][0] for r in got.values()).most_common():
+        print("missing:", len(miss), miss[:20])
+    for d, n in [] if quiet else Counter(r[-1][0] for r in got.values()).most_common():
         print("最後日期", d, n, [k for k in got if got[k][-1][0] == d][:8])
     return got
 
@@ -96,41 +98,35 @@ def institutions(day):
     return total, per
 
 
-def twse_closes(day):
-    """證交所每日收盤行情，用來補 Yahoo 尚未更新的個股。"""
+def twse_quotes(day):
+    """證交所每日收盤行情：[(代號, 名稱, 成交金額, 收盤價)]"""
     d = day.strftime("%Y%m%d")
     j = twse("MI_INDEX", base="afterTrading", date=d, type="ALLBUT0999")
     if not j or str(j.get("date")) != d:
-        return {}
+        return []
     for tb in j.get("tables", []):
         f = tb.get("fields") or []
         if "證券代號" in f and "收盤價" in f:
-            a, b = f.index("證券代號"), f.index("收盤價")
-            out = {}
-            for r in tb["data"]:
-                try:
-                    out[r[a].strip()] = float(r[b].replace(",", ""))
-                except ValueError:  # 當日無成交顯示為 --
-                    pass
-            return out
-    return {}
+            k = [f.index(x) for x in ("證券代號", "證券名稱", "成交金額", "收盤價")]
+            return [(r[k[0]].strip(), r[k[1]].strip(), U.flt(r[k[2]]), U.flt(r[k[3]])) for r in tb["data"]]
+    return []
 
 
 def fill_tw(px):
     """只在缺少的剛好是最近一個交易日時補上，不跨日猜測。"""
     ix = settled(px.get(INDICES["tw"][0][0], []), "tw")
     if len(ix) < 2:
-        return
+        return []
     last, prev = ix[-1][0], ix[-2][0]
     lag = [(s, c) for s, c, *_ in STOCKS["tw"] if (r := settled(px.get(s, []), "tw")) and r[-1][0] == prev]
-    if not lag:
-        return
-    off = twse_closes(last)
+    rows = twse_quotes(last)
+    off = {r[0]: r[3] for r in rows if r[3]}
     for sym, code in lag:
         if code in off:
             px[sym] = settled(px[sym], "tw") + [(last, off[code])]
             print("證交所收盤價補上", code, off[code])
     time.sleep(4)
+    return rows
 
 
 def write(p, obj):
@@ -174,25 +170,25 @@ def build(mk, px, macro, adr):
         return None
     rep = A.report(mk, idx, stocks, macro, total, adr)
     return {"market": mk, "name": MARKET_NAME[mk], "date": dates.isoformat(), "indices": idx, "chart": chart,
-            "stocks": stocks, "inst": total, "absent": absent, "report": rep}
+            "stocks": stocks, "inst": total, "absent": absent, "report": rep}, per
 
 
 def main():
     syms = [s for m in INDICES.values() for s, _ in m] + list(MACRO) + [s[0] for m in STOCKS.values() for s in m]
     px = download(syms)
-    fill_tw(px)
+    rows = fill_tw(px)
     macro = {k: {"name": n, **A.metrics([v for _, v in settled(px[k], "us")])} for k, n in MACRO.items() if k in px}
     adr = None
     a, b = settled(px.get("TSM", []), "us"), settled(px.get("2330.TW", []), "tw")
     if a and b and "TWD=X" in macro:  # 1 ADR = 5 股普通股
         adr = {"premium": A.rnd((a[-1][1] * macro["TWD=X"]["close"] / 5 / b[-1][1] - 1) * 100, 1),
                "us_date": a[-1][0].isoformat(), "tw_date": b[-1][0].isoformat()}
-    ok = 0
+    ok, todo = 0, []
     ipath = DATA / "archive" / "index.json"
     index = json.loads(ipath.read_text("utf-8")) if ipath.exists() else []
     for mk in ("tw", "us"):
         try:
-            res = build(mk, px, macro, adr)
+            res, per = build(mk, px, macro, adr) or (None, {})
         except Exception as e:  # noqa: BLE001  單一市場失敗不影響另一個
             print(mk, "failed:", repr(e))
             res = None
@@ -204,12 +200,19 @@ def main():
         key = f"{mk}-{res['date']}"
         write(DATA / "archive" / f"{key}.json", {k: res[k] for k in ("market", "name", "date", "indices", "report")})
         index = [x for x in index if x["key"] != key] + [{"key": key, "market": mk, "date": res["date"], "headline": res["report"]["headline"]}]
+        todo.append((mk, per))
         print(key, res["report"]["headline"], "| 個股", len(res["stocks"]), "| 法人", bool(res["inst"]), "| 缺", res["absent"])
     if not ok:
         sys.exit("兩個市場都沒有取得資料，網站維持上一次內容")
     index.sort(key=lambda x: (x["date"], x["market"]), reverse=True)
     write(ipath, index)
     write(DATA / "meta.json", {"updated": dt.datetime.now(TPE).isoformat(timespec="minutes"), "macro": macro, "sources": A.SRC})
+    for mk, per in todo:
+        try:
+            ix = settled(px[INDICES[mk][0][0]], mk)
+            write(*U.update(mk, ix[-1][0], ix[-2][0], px, download, settled, rows, per, DATA))
+        except Exception as e:  # noqa: BLE001  自選股資料失敗不影響每日解析
+            print("股票池", mk, "failed:", repr(e))
 
 
 if __name__ == "__main__":
