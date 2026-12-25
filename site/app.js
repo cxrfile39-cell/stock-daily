@@ -168,10 +168,22 @@ async function past() {
   return [h("div", { class: "tools" }, h("p", { class: "lead", style: "margin-bottom:10px" }, "歷史解析"), sel), ul];
 }
 
+/* ---- 風險聲明 ---- */
+const LEGAL = [
+  ["投資風險", "股票、ETF、基金與債券的價格都會波動，可能損失部分或全部本金。海外投資另有匯率、稅務與當地法規風險。過去績效、歷史走勢與技術指標都不能保證未來結果。"],
+  ["內容性質", "本站為免費的個人網站，內容是公開資料整理與一般理財教育，不是任何有價證券的買賣要約、招攬或推介，也不是針對特定人的投資、法律或稅務建議。"],
+  ["本站身分", "本站不是證券投資顧問事業，未收取報酬提供證券分析或推介，也不代客操作、不經營付費群組。若有人以本站名義收費或邀請加入群組，請勿相信。"],
+  ["投資配置頁", "選單結果由簡化規則產生，未考慮你的收入、負債細節、稅務與家庭狀況。投資前請閱讀公開說明書，必要時諮詢合格的專業人員。"],
+  ["資料正確性", "行情與法人資料來自第三方，可能延遲、缺漏或有誤，也可能事後更正。交易前請以交易所與券商公布的資料為準。"],
+  ["責任範圍", "使用者應獨立判斷並自行承擔投資結果。在法律允許的範圍內，本站不對因使用或無法使用本站內容而產生的損失負責。"],
+  ["第三方名稱", "本站引用的機構、公司與商標屬於各自的權利人。引用不代表該機構認可本站，也不代表本站推薦其商品。"],
+];
+const risk = () => [h("p", { class: "lead" }, "投資風險與免責聲明"), h("div", { class: "legal" }, LEGAL.map(([t, x]) => [h("h2", {}, t), h("p", {}, x)]).flat())];
+
 /* ---- 路由 ---- */
 let seq = 0;
 async function route() {
-  const r = { tw: () => market("tw"), us: () => market("us"), plan, past }, k = location.hash.slice(1), key = r[k] ? k : "tw", me = ++seq;
+  const r = { tw: () => market("tw"), us: () => market("us"), plan, past, risk }, k = location.hash.slice(1), key = r[k] ? k : "tw", me = ++seq;
   document.querySelectorAll(".tabs a").forEach(a => a.hash === "#" + key ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
   hideTip();
   let nodes;
