@@ -5,11 +5,13 @@
 import csv
 import json
 import time
+from collections import Counter
 from pathlib import Path
 
 import requests
 
 import analyze as A
+import swat as W
 from config import STOCKS
 
 HERE = Path(__file__).parent
@@ -45,54 +47,63 @@ def tpex_list(day):
     roc = f"{day.year - 1911}{day:%m%d}"
     if j:
         print("tpex 日期", j[0].get("Date"), "筆數", len(j))
-    out = [(r["SecuritiesCompanyCode"].strip(), r["CompanyName"].strip(), flt(r.get("TransactionAmount")), flt(r["Close"]) if r.get("Date") == roc else None)
+    out = [(r["SecuritiesCompanyCode"].strip(), r["CompanyName"].strip(), flt(r.get("TransactionAmount")), flt(r["Close"]) if r.get("Date") == roc else None,
+            *(flt(r.get(k)) for k in ("Open", "High", "Low", "TradingShares")))
            for r in j if len(r.get("SecuritiesCompanyCode", "").strip()) == 4 or r.get("SecuritiesCompanyCode", "").startswith("00")]
     return sorted(out, key=lambda r: -(r[2] or 0))[:TOP_TPEX]
 
 
 def candidates(mk, day, rows):
     """{Yahoo 代號: (代號, 名稱, 官方收盤價或 None)}"""
-    out = {s: (c, n, None) for s, c, n, _ in STOCKS[mk]}
+    out = {s: (c, n, None, None) for s, c, n, _ in STOCKS[mk]}
     if mk == "tw":
-        for c, n, _, p in twse_list(rows):
-            out[f"{c}.TW"] = (c, n, p)
-        for c, n, _, p in tpex_list(day):
-            out[f"{c}.TWO"] = (c, n, p)
+        for c, n, _, p, *b in twse_list(rows):
+            out[f"{c}.TW"] = (c, n, p, tuple(b))
+        for c, n, _, p, *b in tpex_list(day):
+            out[f"{c}.TWO"] = (c, n, p, tuple(b))
     else:
         with open(HERE / "sp500.csv", encoding="utf-8") as f:
             for c, n in csv.reader(f):
-                out.setdefault(c, (c, n, None))
+                out.setdefault(c, (c, n, None, None))
         for c, n in US_EXTRA.items():
-            out.setdefault(c, (c, n, None))
+            out.setdefault(c, (c, n, None, None))
     return out
 
 
-def update(mk, day, prev_day, px, download, settled, rows, per, data):
+def update(mk, day, prev_day, px, download, settled, rows, per, data, ohlcv, bars):
     path = data / f"pool-{mk}.json"
     old = {x["y"]: x for x in (json.loads(path.read_text("utf-8")) if path.exists() else [])}
     cand = candidates(mk, day, rows)
     for y, x in old.items():  # 曾收錄過的留著，避免使用者的自選股消失
-        cand.setdefault(y, (x["code"], x["name"], None))
+        cand.setdefault(y, (x["code"], x["name"], None, None))
     iso = day.isoformat()
-    need = [y for y in cand if y not in px and old.get(y, {}).get("date") != iso]
+    need = [y for y in cand if y not in px and (old.get(y, {}).get("date") != iso or "sw" not in old[y])]
     print("股票池", mk, "候選", len(cand), "待抓", len(need))
     got = {}
     for i in range(0, len(need), CHUNK):
         got.update(download(need[i:i + CHUNK], tries=2, wait=8, quiet=True))
         time.sleep(3)
     out = []
-    for y, (code, name, close) in cand.items():
-        r = settled(got.get(y) or px.get(y) or [], mk)
+    for y, (code, name, close, bar) in cand.items():
+        raw = got.get(y) or px.get(y) or []
+        r = settled(raw, mk)
         if close and r and r[-1][0] == prev_day:
-            r = r + [(day, close)]
+            r, raw = r + [(day, close)], raw + [(day, close)]
+            if bar and len(bar) == 4:
+                bars.setdefault(y, {})[day] = bar
         if len(r) < 65 or (day - r[-1][0]).days > 10:
             if y in old:
                 out.append(old[y])
             continue
         m = A.metrics([v for _, v in r])
-        out.append({"y": y, "code": code, "name": name, "date": r[-1][0].isoformat(), "close": m["close"], "d1": m["d1"], "d5": m["d5"], "d20": m["d20"],
+        cl = [v for _, v in r]
+        out.append({"y": y, "sw": W.stock(cl, *ohlcv(y, r, raw)), "code": code, "name": name, "date": r[-1][0].isoformat(), "close": m["close"], "d1": m["d1"], "d5": m["d5"], "d20": m["d20"],
                     "rsi": m["rsi"], "pos52": m["pos52"], "trend": A.trend(m), "spark": [float(f"{v:.5g}") for _, v in r[-40:]],
                     "foreign": per.get(code) if r[-1][0] == day and y.endswith(".TW") else None})
+    # 重新排名：沿用舊資料的股票保留原本的 RS
+    W.rank([x for x in out if x.get("sw") and "rsw" in x["sw"]])
+    stages = Counter(x["sw"]["st"] for x in out if x.get("sw"))
+    print("SWAT 個股", mk, dict(sorted(stages.items())))
     fresh = sum(x["date"] == iso for x in out)
     print("股票池", mk, "收錄", len(out), "當日", fresh)
     return path, out

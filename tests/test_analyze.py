@@ -63,3 +63,50 @@ def test_reaction():
     d, c = _days(200), [100.0] * 10 + [90.0] * 5 + [80.0] * 5 + [101.0] * 180
     r = H.reaction(d, c, d[10].isoformat())
     assert (r["d1"], r["low"], r["rec"]) == (-10, -20, 11)
+
+
+def test_swat_indicators():
+    import swat as W
+    up = [100 + i * .5 for i in range(260)]
+    ax = W.adx([x + 1 for x in up], [x - 1 for x in up], up)
+    assert ax[-1] > 95  # 單邊趨勢
+    assert abs(W.rsi_series(up)[-1] - 100) < 1e-9
+    s = W.stock(up, up, up, up, [1000] * 260)
+    assert s["st"] == 4 and s["rs" "w"] is not None and s["m20"] > s["m50"] > s["m200"]
+    # 每週取最後一個收盤
+    import datetime as dt
+    d = [(dt.date(2026, 12, 14) + dt.timedelta(days=i), i) for i in range(12)]
+    assert W.weekly(d) == [6, 11]
+    assert W.vix_state([20] * 10 + [36, 30, 28, 26, 24], 35) == (True, True)
+    assert W.vix_state([20] * 14 + [36], 35) == (True, False)
+
+
+def test_swat_stage2_and_stop():
+    import swat as W
+    # 長多後回檔到季線附近，再帶量站上月線
+    c = [100 + i * .2 for i in range(230)] + [146 - i * .35 for i in range(18)] + [139.9, 139.8, 139.9, 145.5]
+    v = [1000] * (len(c) - 1) + [2500]
+    r = W.stock(c, c, c, c, v)
+    assert r["vr"] == 2.5 and r["c2"][1] == "1"
+    c = [100 + i * .2 for i in range(240)] + [128, 127, 126, 125, 124]
+    r = W.stock(c, c, c, c, [1000] * 240 + [3000, 1000, 1000, 1000, 1000])
+    assert r["st"] == 5 and r["ex"] == ["sl"]
+
+
+def test_swat_erp_table_matches_document():
+    import swat as W
+    # 文件以 5.0% 殖利率計算：保守 EPS 2,650 → 45,600 / 40,800 / 36,800 / 33,900 / 31,300（四捨五入到百位）
+    got = [round(x, -2) for x in W.erp_levels(2650, 5.0, W.CFG["tw"]["erp"])]
+    assert all(abs(a - b) <= 100 for a, b in zip(got, [45600, 40800, 36800, 33900, 31300]))
+    got = W.erp_levels(415, 5.0, W.CFG["us"]["erp"])
+    assert all(abs(a - b) <= 25 for a, b in zip(got, [8300, 7840, 7140, 6680, 6180]))
+
+
+def test_fundamentals():
+    import fundamentals as F
+    q = lambda v: [("2025-12-31", v), ("2026-03-31", v), ("2026-06-30", v), ("2026-09-30", v)]
+    f = {"quarterlyNetIncome": q(10), "quarterlyOperatingIncome": q(12), "quarterlyEBIT": q(12), "quarterlyFreeCashFlow": q(5), "quarterlyOperatingRevenue": q(50),
+         "quarterlyStockholdersEquity": q(100), "quarterlyTotalDebt": q(20), "quarterlyCashAndCashEquivalents": q(40), "quarterlyTotalAssets": q(200),
+         "quarterlyTotalLiabilitiesNetMinorityInterest": q(100), "quarterlyTaxRateForCalcs": q(.25), "annualFreeCashFlow": [("2024-12-31", 10), ("2025-12-31", 12)]}
+    r = F.compute(f, "TWD", {"marketCap": 20, "currency": "USD", "trailingPE": 20, "epsTrailingTwelveMonths": 1, "epsForward": 1.2}, 32)
+    assert (r["roe"], r["roa"], r["roic"], r["om"], r["de"], r["fcfg"], r["pfcf"], r["peg"]) == (40, 20, 45, 24, 1, 20, 32, 1)

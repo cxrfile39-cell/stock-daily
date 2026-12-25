@@ -12,13 +12,17 @@ import yfinance as yf
 
 sys.path.insert(0, str(Path(__file__).parent))
 import analyze as A
+import fundamentals as F
 import history as H
+import swat as W
 import universe as U
 from config import INDICES, MACRO, MARKET_NAME, STOCKS
 
 DATA = Path(__file__).resolve().parent.parent / "site" / "data"
 TPE, NY = ZoneInfo("Asia/Taipei"), ZoneInfo("America/New_York")
 # 收盤後多久才採用當日資料，避免把盤中價當收盤價
+EXTRA = ["VOO", "009816.TW", "^VIX3M"]
+BARS = {}  # {代號: {日期: (開, 高, 低, 量)}}
 CLOSE = {"tw": (TPE, dt.time(13, 45)), "us": (NY, dt.time(16, 20))}
 
 
@@ -46,6 +50,7 @@ def download(symbols, tries=3, wait=20, quiet=False):
                     print("bars", x, len(col))
             else:
                 got[x] = [(k.date(), float(v)) for k, v in col.items()]
+                BARS[x] = {k.date(): tuple(None if v != v else float(v) for v in r) for k, r in zip(df.index, df[x][["Open", "High", "Low", "Volume"]].values)}
     miss = [x for x in symbols if x not in got]
     if miss:
         print("missing:", len(miss), miss[:20])
@@ -64,6 +69,19 @@ def settled(rows, mk):
     now = dt.datetime.now(tz)
     rows = [r for r in rows if r[0] < now.date() or (r[0] == now.date() and now.time() >= t)]
     return A.unsplit(rows) if mk == "tw" else rows
+
+
+def ohlcv(sym, rows, raw):
+    """rows 為還原後收盤，raw 為原始收盤；開高低用同一比例還原。"""
+    b, k = BARS.get(sym, {}), {d: v for d, v in raw}
+    o, h, lo, v = [], [], [], []
+    for d, c in rows:
+        x, f = b.get(d, (None,) * 4), c / k[d] if k.get(d) else 1
+        o.append(x[0] and x[0] * f)
+        h.append(x[1] and x[1] * f)
+        lo.append(x[2] and x[2] * f)
+        v.append(x[3] and x[3] / f)
+    return o, h, lo, v
 
 
 def twse(path, base="fund", **params):
@@ -114,8 +132,8 @@ def twse_quotes(day):
     for tb in j.get("tables", []):
         f = tb.get("fields") or []
         if "證券代號" in f and "收盤價" in f:
-            k = [f.index(x) for x in ("證券代號", "證券名稱", "成交金額", "收盤價")]
-            return [(r[k[0]].strip(), r[k[1]].strip(), U.flt(r[k[2]]), U.flt(r[k[3]])) for r in tb["data"]]
+            k = [f.index(x) for x in ("證券代號", "證券名稱", "成交金額", "收盤價", "開盤價", "最高價", "最低價", "成交股數")]
+            return [(r[k[0]].strip(), r[k[1]].strip(), *(U.flt(r[i]) for i in k[2:])) for r in tb["data"]]
     return []
 
 
@@ -125,15 +143,71 @@ def fill_tw(px):
     if len(ix) < 2:
         return []
     last, prev = ix[-1][0], ix[-2][0]
-    lag = [(s, c) for s, c, *_ in STOCKS["tw"] if (r := settled(px.get(s, []), "tw")) and r[-1][0] == prev]
+    lag = [(s, c) for s, c in [(x[0], x[1]) for x in STOCKS["tw"]] + [("009816.TW", "009816")] if (r := settled(px.get(s, []), "tw")) and r[-1][0] == prev]
     rows = twse_quotes(last)
     off = {r[0]: r[3] for r in rows if r[3]}
+    bar = {r[0]: tuple(r[4:8]) for r in rows}
     for sym, code in lag:
         if code in off:
-            px[sym] = settled(px[sym], "tw") + [(last, off[code])]
+            px[sym] = [r for r in px[sym] if r[0] < last] + [(last, off[code])]
+            BARS.setdefault(sym, {})[last] = bar[code]
             print("證交所收盤價補上", code, off[code])
     time.sleep(4)
     return rows
+
+
+def futures(day):
+    """期交所 OpenAPI：外資台指期未平倉淨口數。只提供最新一日，逐日累積。"""
+    p = DATA / "futures.json"
+    h = {d: n for d, n in (json.loads(p.read_text("utf-8")) if p.exists() else [])}
+    try:
+        j = requests.get("https://openapi.taifex.com.tw/v1/MarketDataOfMajorInstitutionalTradersDetailsOfFuturesContractsBytheDate",
+                         headers={"User-Agent": "Mozilla/5.0 (stock-daily)", "Accept": "application/json"}, timeout=40).json()
+        for x in j:
+            if x["ContractCode"] == "臺股期貨" and x["Item"].startswith("外資"):
+                d = x["Date"]
+                h[f"{d[:4]}-{d[4:6]}-{d[6:]}"] = num(x["OpenInterest(Net)"])
+        write(p, sorted(h.items())[-250:])
+    except (requests.RequestException, ValueError, KeyError) as e:
+        print("期交所", repr(e)[:200])
+    return [(d, n) for d, n in sorted(h.items()) if d <= day.isoformat()]
+
+
+def turnover(day):
+    """上市成交金額（近兩個月以上），用來判斷爆量。"""
+    out = {}
+    m = day.replace(day=1)
+    for _ in range(3):
+        j = twse("FMTQIK", base="afterTrading", date=m.strftime("%Y%m%d"))
+        for r in (j or {}).get("data", []):
+            y, mo, d = map(int, r[0].split("/"))
+            out[dt.date(y + 1911, mo, d)] = num(r[2])
+        m = (m - dt.timedelta(days=1)).replace(day=1)
+        time.sleep(4)
+    return out
+
+
+def swat_etf(mk, px, macro):
+    sym, name = INDICES[mk][0]
+    rows = settled(px[sym], mk)
+    day = rows[-1][0]
+    long_rows = full_history(sym, mk)
+    if long_rows[-1][0] != day:
+        raise ValueError(f"完整歷史只到 {long_rows[-1][0]}")
+    b = BARS[sym]
+    use = [(d, c) for d, c in rows if d in b and None not in b[d][:3]]
+    ohlc = [(*b[d][:3], c) for d, c in use]
+    amt = turnover(day) if mk == "tw" else {d: b[d][3] for d, _ in use}
+    amount = []
+    for d, _ in reversed(use):  # 遇到缺值就停，避免錯位
+        if not amt.get(d):
+            break
+        amount.insert(0, amt[d])
+    vix = [v for d, v in settled(px["^VIX"], "us") if d <= day]
+    v3 = [v for d, v in settled(px["^VIX3M"], "us") if d <= day]
+    prices = [(n, settled(px[s], mk)[-1][1]) for s, n in W.CFG[mk]["etf"]]
+    spot = json.loads((DATA / "tw.json").read_text("utf-8")).get("inst") if mk == "tw" else None
+    return W.etf(mk, name, long_rows, ohlc, amount, macro["^TNX"]["close"], vix, v3[-1], prices, futures(day) if mk == "tw" else None, spot["foreign"] if spot else None)
 
 
 def write(p, obj):
@@ -181,7 +255,7 @@ def build(mk, px, macro, adr):
 
 
 def main():
-    syms = [s for m in INDICES.values() for s, _ in m] + list(MACRO) + [s[0] for m in STOCKS.values() for s in m]
+    syms = [s for m in INDICES.values() for s, _ in m] + list(MACRO) + EXTRA + [s[0] for m in STOCKS.values() for s in m]
     px = download(syms)
     rows = fill_tw(px)
     macro = {k: {"name": n, **A.metrics([v for _, v in settled(px[k], "us")])} for k, n in MACRO.items() if k in px}
@@ -225,10 +299,21 @@ def main():
             print("歷史對照", mk, res["from"], res["days"], res["summary"], [(m["start"], m["end"], m["gap"], m["cor"], m["a60"], m["events"]) for m in res["matches"]], "事件", len(res["events"]))
         except Exception as e:  # noqa: BLE001
             print("歷史對照", mk, "failed:", repr(e))
+    for mk, _ in todo:
+        try:
+            res = swat_etf(mk, px, macro)
+            write(DATA / f"swat-{mk}.json", res)
+            print("SWAT", mk, res["date"], "ERP", res["erp"], res["erpHi"], res["zoneName"], "hit", res["hit"], [(r["t"], r["v"], r["ok"]) for r in res["more"]], res["etf"])
+        except Exception as e:  # noqa: BLE001
+            print("SWAT", mk, "failed:", repr(e))
     for mk, per in todo:
         try:
             ix = settled(px[INDICES[mk][0][0]], mk)
-            write(*U.update(mk, ix[-1][0], ix[-2][0], px, download, settled, rows, per, DATA))
+            path, pool = U.update(mk, ix[-1][0], ix[-2][0], px, download, settled, rows, per, DATA, ohlcv, BARS)
+            write(path, pool)
+            fp = DATA / f"fund-{mk}.json"
+            old = json.loads(fp.read_text("utf-8")) if fp.exists() else {}
+            write(fp, F.update(old, [x["y"] for x in pool], (macro.get("TWD=X") or {}).get("close"), dt.datetime.now(TPE).date()))
         except Exception as e:  # noqa: BLE001  自選股資料失敗不影響每日解析
             print("股票池", mk, "failed:", repr(e))
 
