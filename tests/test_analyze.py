@@ -110,3 +110,24 @@ def test_fundamentals():
          "quarterlyTotalLiabilitiesNetMinorityInterest": q(100), "quarterlyTaxRateForCalcs": q(.25), "annualFreeCashFlow": [("2024-12-31", 10), ("2025-12-31", 12)]}
     r = F.compute(f, "TWD", {"marketCap": 20, "currency": "USD", "trailingPE": 20, "epsTrailingTwelveMonths": 1, "epsForward": 1.2}, 32)
     assert (r["roe"], r["roa"], r["roic"], r["om"], r["de"], r["fcfg"], r["pfcf"], r["peg"]) == (40, 20, 45, 24, 1, 20, 32, 1)
+
+
+def test_top_lists():
+    import tops as T
+    info = [{"公司代號": str(1000 + i), "公司簡稱": f"甲{i}*", "產業別": "24" if i % 2 else "17", "已發行普通股數或TDR原股發行股數": str(1000 - i)} for i in range(80)]
+    r = T.pick_tw(info, [(str(1000 + i), "", 1, 10.0) for i in range(80)])
+    assert len(r) == 50 and r[0][:3] == ("1000.TW", "1000", "甲0") and {x[3] for x in r} == {"半導體", "金融"}
+    q = {s: {"marketCap": 1e12 - i} for i, (s, *_ ) in enumerate(T.sp500())}
+    u = T.pick_us(q, T.sp500())
+    assert len(u) == 50 and "GOOG" not in [x[0] for x in u]
+
+
+def test_breadth_text():
+    import update as U
+    import datetime as dt
+    b = U.parse_breadth([{"title": "漲跌證券數合計", "data": [["上漲(漲停)", "5,024(48)", "651(18)"], ["下跌(跌停)", "4,695(139)", "321(1)"], ["持平", "798", "105"]]}], dt.date(2026, 12, 24))
+    assert (b["up"], b["limUp"], b["down"], b["limDown"], b["flat"]) == (651, 18, 321, 1, 105)
+    m = A.metrics([100 + i % 5 for i in range(80)])
+    st = [{"name": "甲", "sector": "金融", **m, "d1": 1}]
+    r = A.report("tw", [{"name": "加權指數", **m, "d1": 1}], st, {}, br=b)
+    assert "全體上市股票有 651 檔上漲" in r["sections"][1]["text"] and "多數個股同步走高" in r["headline"]

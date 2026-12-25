@@ -2,21 +2,21 @@
 
 這部分是附加資料，抓不到時保留舊值，不影響每日解析。
 """
-import csv
 import json
 import time
 from collections import Counter
-from pathlib import Path
 
 import requests
 
 import analyze as A
 import swat as W
-from config import STOCKS
+from tops import sp500
+from config import STOCKS, US_NAMES
 
-HERE = Path(__file__).parent
+EN = {}  # 英文名稱，供搜尋
 TOP_TWSE, TOP_TPEX, CHUNK = 350, 120, 80
 US_EXTRA = {
+    "TSM": "台積電 ADR",
     "VOO": "Vanguard S&P 500 ETF", "VT": "Vanguard 全球股市 ETF", "VXUS": "Vanguard 美國以外股市 ETF", "SCHD": "Schwab 美國股息 ETF",
     "DIA": "道瓊工業 ETF", "IWM": "羅素 2000 ETF", "SMH": "VanEck 半導體 ETF", "SOXX": "iShares 半導體 ETF", "TLT": "20 年期以上美債 ETF",
     "IEF": "7-10 年期美債 ETF", "SHY": "1-3 年期美債 ETF", "GLD": "SPDR 黃金 ETF", "VNQ": "Vanguard 房地產 ETF", "VWO": "Vanguard 新興市場 ETF",
@@ -62,9 +62,9 @@ def candidates(mk, day, rows):
         for c, n, _, p, *b in tpex_list(day):
             out[f"{c}.TWO"] = (c, n, p, tuple(b))
     else:
-        with open(HERE / "sp500.csv", encoding="utf-8") as f:
-            for c, n in csv.reader(f):
-                out.setdefault(c, (c, n, None, None))
+        for c, n, _ in sp500():
+            EN[c] = n
+            out.setdefault(c, (c, US_NAMES.get(c, n), None, None))
         for c, n in US_EXTRA.items():
             out.setdefault(c, (c, n, None, None))
     return out
@@ -93,7 +93,7 @@ def update(mk, day, prev_day, px, download, settled, rows, per, data, ohlcv, bar
                 bars.setdefault(y, {})[day] = bar
         if len(r) < 65 or (day - r[-1][0]).days > 10:
             if y in old:
-                out.append(old[y])
+                out.append(old[y] | {"name": name})
             continue
         m = A.metrics([v for _, v in r])
         cl = [v for _, v in r]
@@ -104,6 +104,9 @@ def update(mk, day, prev_day, px, download, settled, rows, per, data, ohlcv, bar
     W.rank([x for x in out if x.get("sw") and "rsw" in x["sw"]])
     stages = Counter(x["sw"]["st"] for x in out if x.get("sw"))
     print("SWAT 個股", mk, dict(sorted(stages.items())))
+    for x in out:
+        if mk == "us" and x["y"] in EN and EN[x["y"]] != x["name"]:
+            x["en"] = EN[x["y"]]
     fresh = sum(x["date"] == iso for x in out)
     print("股票池", mk, "收錄", len(out), "當日", fresh)
     return path, out

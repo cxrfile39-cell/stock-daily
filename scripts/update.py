@@ -15,13 +15,15 @@ import analyze as A
 import fundamentals as F
 import history as H
 import swat as W
+import tops as T
 import universe as U
-from config import INDICES, MACRO, MARKET_NAME, STOCKS
+from config import ETFS, INDICES, MACRO, MARKET_NAME, STOCKS
 
 DATA = Path(__file__).resolve().parent.parent / "site" / "data"
 TPE, NY = ZoneInfo("Asia/Taipei"), ZoneInfo("America/New_York")
 # 收盤後多久才採用當日資料，避免把盤中價當收盤價
-EXTRA = ["VOO", "009816.TW", "^VIX3M"]
+EXTRA = ["2330.TW", "TSM", "VOO", "009816.TW", "^VIX3M"]
+PICKED = {}
 BARS = {}  # {代號: {日期: (開, 高, 低, 量)}}
 CLOSE = {"tw": (TPE, dt.time(13, 45)), "us": (NY, dt.time(16, 20))}
 
@@ -123,12 +125,43 @@ def institutions(day):
     return total, per
 
 
+BREADTH = {}  # 上市股票漲跌家數
+
+
+def latest_quotes():
+    """最近一個交易日的證交所行情，往前找最多 12 天（連假）。"""
+    now = dt.datetime.now(TPE)
+    day = now.date() if now.time() >= dt.time(14, 30) else now.date() - dt.timedelta(days=1)
+    for _ in range(12):
+        if day.weekday() < 5:
+            r = twse_quotes(day)
+            if r:
+                return day, r
+            time.sleep(4)
+        day -= dt.timedelta(days=1)
+    return None, []
+
+
+def parse_breadth(tables, day):
+    for tb in tables:
+        if "漲跌證券數" in str(tb.get("title")):
+            v = {r[0]: r[2] for r in tb["data"]}
+            pair = lambda s: [num(x) for x in s.rstrip(")").split("(")]
+            (up, lu), (dn, ld) = pair(v["上漲(漲停)"]), pair(v["下跌(跌停)"])
+            return {"date": day.isoformat(), "scope": "上市股票", "up": up, "down": dn, "flat": num(v["持平"]), "limUp": lu, "limDown": ld}
+    return None
+
+
 def twse_quotes(day):
     """證交所每日收盤行情：[(代號, 名稱, 成交金額, 收盤價)]"""
     d = day.strftime("%Y%m%d")
     j = twse("MI_INDEX", base="afterTrading", date=d, type="ALLBUT0999")
     if not j or str(j.get("date")) != d:
         return []
+    try:
+        BREADTH["tw"] = parse_breadth(j.get("tables", []), day)
+    except (KeyError, ValueError) as e:
+        print("漲跌家數", repr(e))
     for tb in j.get("tables", []):
         f = tb.get("fields") or []
         if "證券代號" in f and "收盤價" in f:
@@ -137,14 +170,14 @@ def twse_quotes(day):
     return []
 
 
-def fill_tw(px):
+def fill_tw(px, have):
     """只在缺少的剛好是最近一個交易日時補上，不跨日猜測。"""
     ix = settled(px.get(INDICES["tw"][0][0], []), "tw")
     if len(ix) < 2:
-        return []
+        return have[1]
     last, prev = ix[-1][0], ix[-2][0]
+    rows = have[1] if have[0] == last else twse_quotes(last)
     lag = [(s, c) for s, c in [(x[0], x[1]) for x in STOCKS["tw"]] + [("009816.TW", "009816")] if (r := settled(px.get(s, []), "tw")) and r[-1][0] == prev]
-    rows = twse_quotes(last)
     off = {r[0]: r[3] for r in rows if r[3]}
     bar = {r[0]: tuple(r[4:8]) for r in rows}
     for sym, code in lag:
@@ -249,15 +282,30 @@ def build(mk, px, macro, adr):
     if len(stocks) < len(STOCKS[mk]) * .6:
         print(mk, "個股資料不足，不更新", len(stocks))
         return None
-    rep = A.report(mk, idx, stocks, macro, total, adr)
+    br = BREADTH.get(mk)
+    if not br or br["date"] != dates.isoformat():  # 日期對不上就沿用同一天的舊統計，沒有就不顯示
+        p = DATA / f"{mk}.json"
+        last = json.loads(p.read_text("utf-8")) if p.exists() else {}
+        br = last.get("breadth") if last.get("date") == dates.isoformat() else None
+    rep = A.report(mk, idx, stocks, macro, total, adr, br)
     return {"market": mk, "name": MARKET_NAME[mk], "date": dates.isoformat(), "indices": idx, "chart": chart,
-            "stocks": stocks, "inst": total, "absent": absent, "report": rep}, per
+            "stocks": stocks, "inst": total, "breadth": br, "picked": PICKED[mk], "absent": absent, "report": rep}, per
 
 
 def main():
+    have = latest_quotes()
+    usq = F.quotes([r[0] for r in T.sp500()])
+    BREADTH["us"] = T.us_breadth(usq)
+    print("漲跌家數", BREADTH)
+    tops = T.load(DATA / "tops.json", have[0] or dt.datetime.now(TPE).date(), have[1], usq)
+    for mk in STOCKS:
+        STOCKS[mk][:] = [tuple(r) for r in tops[mk]["list"]] + ETFS[mk]
+        PICKED[mk] = tops[mk]["asof"]
+    write(DATA / "tops.json", tops)
     syms = [s for m in INDICES.values() for s, _ in m] + list(MACRO) + EXTRA + [s[0] for m in STOCKS.values() for s in m]
+    syms = list(dict.fromkeys(syms))
     px = download(syms)
-    rows = fill_tw(px)
+    rows = fill_tw(px, have)
     macro = {k: {"name": n, **A.metrics([v for _, v in settled(px[k], "us")])} for k, n in MACRO.items() if k in px}
     adr = None
     a, b = settled(px.get("TSM", []), "us"), settled(px.get("2330.TW", []), "tw")

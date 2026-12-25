@@ -47,7 +47,7 @@ async function swatStock() {
   const input = h("input", { type: "search", placeholder: "輸入代號或名稱，例如 2330、NVDA", autocomplete: "off", autocapitalize: "off", spellcheck: "false", "aria-label": "搜尋要檢核的股票" });
   const pick = k => { swPick = k; input.value = ""; hits.replaceChildren(); paint(); };
   input.addEventListener("input", () => {
-    const q = nm(input.value), rk = s => nm(s.code) === q ? 0 : nm(s.code).startsWith(q) ? 1 : nm(s.name).startsWith(q) ? 2 : nm(s.name).includes(q) ? 3 : 9;
+    const q = nm(input.value), rk = s => nm(s.code) === q ? 0 : nm(s.code).startsWith(q) ? 1 : nm(s.name).startsWith(q) ? 2 : nm(s.name).includes(q) || nm(s.en || "").includes(q) ? 3 : 9;
     const r = q ? all.map(s => [rk(s), s]).filter(x => x[0] < 9).sort((a, b) => a[0] - b[0]).slice(0, 20) : [];
     hits.replaceChildren(...(r.length ? r.map(([, s]) => h("li", {}, h("button", { onclick: () => pick(`${s.m}:${s.code}`) }, h("span", {}, s.name, " ", h("small", {}, s.code)), h("small", {}, s.m === "tw" ? "台股" : "美股")))) : q ? [h("li", {}, h("p", { class: "note" }, "找不到這檔股票，請改用代號搜尋。"))] : []));
   });

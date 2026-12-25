@@ -5,7 +5,7 @@ from statistics import median
 
 SRC = {
     "yahoo": {"name": "Yahoo Finance 行情", "url": "https://finance.yahoo.com/"},
-    "mi": {"name": "證交所 每日收盤行情（補足 Yahoo 未更新者）", "url": "https://www.twse.com.tw/zh/trading/historical/mi-index.html"},
+    "mi": {"name": "證交所 每日收盤行情", "url": "https://www.twse.com.tw/zh/trading/historical/mi-index.html"},
     "bfi": {"name": "證交所 三大法人買賣金額統計表", "url": "https://www.twse.com.tw/zh/trading/foreign/bfi82u.html"},
     "t86": {"name": "證交所 三大法人買賣超日報", "url": "https://www.twse.com.tw/zh/trading/foreign/t86.html"},
 }
@@ -100,7 +100,7 @@ def sectors(stocks):
     return sorted(({"name": k, "d1": rnd(median(v)), "n": len(v)} for k, v in g.items()), key=lambda r: -r["d1"])
 
 
-def report(mk, idx, stocks, macro, inst=None, adr=None):
+def report(mk, idx, stocks, macro, inst=None, adr=None, br=None):
     """回傳 {headline, sections:[{title,text,sources}], watch:[...]}"""
     main = idx[0]
     eq = [x for x in stocks if x["sector"] != "ETF"]
@@ -109,7 +109,9 @@ def report(mk, idx, stocks, macro, inst=None, adr=None):
     sec = sectors(stocks)
     d = main["d1"]
     tone = "收高" if d > 0 else "收低" if d < 0 else "平盤"
-    width = "多數個股同步走高" if up >= len(eq) * .6 else "多數個股走低" if dn >= len(eq) * .6 else "個股漲跌互見"
+    bu, bd = (br["up"], br["down"]) if br else (up, dn)  # 漲跌家數優先用全市場統計
+    bn = bu + bd + (br["flat"] if br else len(eq) - up - dn)
+    width = "多數個股同步走高" if bu >= bn * .6 and d > 0 else "多數個股上漲" if bu >= bn * .6 else "多數個股走低" if bd >= bn * .6 else "個股漲跌互見"
     headline = f"{main['name']}{tone} {abs(d):.2f}%，{width}"
     out = []
 
@@ -121,13 +123,17 @@ def report(mk, idx, stocks, macro, inst=None, adr=None):
     out.append({"title": "大盤走勢", "text": t, "sources": ["yahoo"]})
 
     best, worst = max(eq, key=lambda x: x["d1"]), min(eq, key=lambda x: x["d1"])
-    t = f"追蹤的 {len(eq)} 檔個股中 {up} 檔上漲、{dn} 檔下跌。"
+    t = ""
+    if br:
+        lim = f"（漲停 {br['limUp']} 檔、跌停 {br['limDown']} 檔）" if br.get("limUp") is not None else ""
+        t = f"全體{br['scope']}有 {bu:,} 檔上漲、{bd:,} 檔下跌、{br['flat']:,} 檔持平{lim}。"
+    t += f"市值前 {len(eq)} 大個股中 {up} 檔上漲、{dn} 檔下跌。"
     if len(sec) > 1:
-        t += f"以類股中位數來看，{sec[0]['name']}（{s(sec[0]['d1'])}）最強，{sec[-1]['name']}（{s(sec[-1]['d1'])}）最弱。"
+        t += f"以這 {len(eq)} 檔的類股中位數來看，{sec[0]['name']}（{s(sec[0]['d1'])}）最強，{sec[-1]['name']}（{s(sec[-1]['d1'])}）最弱。"
     t += f"單日表現最好的是{best['name']}（{s(best['d1'])}），最弱的是{worst['name']}（{s(worst['d1'])}）。"
-    if d * (up - dn) < 0:
+    if d * (bu - bd) < 0:
         t += "指數方向與多數個股相反，代表漲跌由少數權值股主導。"
-    out.append({"title": "類股與個股", "text": t, "sources": ["yahoo"]})
+    out.append({"title": "漲跌家數與類股", "text": t, "sources": ["mi", "yahoo"] if br and mk == "tw" else ["yahoo"]})
 
     if mk == "tw" and inst:
         t = f"三大法人合計{yi(inst['total'])}，其中外資{yi(inst['foreign'])}、投信{yi(inst['trust'])}、自營商{yi(inst['dealer'])}。"
@@ -136,7 +142,7 @@ def report(mk, idx, stocks, macro, inst=None, adr=None):
         if fl:
             b, w = max(fl, key=lambda x: x["foreign"]), min(fl, key=lambda x: x["foreign"])
             if b["foreign"] > 0:
-                t += f"追蹤個股中，外資買超張數最多的是{b['name']}（{b['foreign']:,} 張）。"
+                t += f"市值前 50 大中，外資買超張數最多的是{b['name']}（{b['foreign']:,} 張）。"
             if w["foreign"] < 0:
                 t += f"賣超張數最多的是{w['name']}（{-w['foreign']:,} 張）。"
             src.append("t86")

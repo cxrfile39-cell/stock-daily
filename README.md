@@ -18,7 +18,7 @@ GitHub 排程可能延遲。要立即更新：Actions → 每日更新 → Run w
 網址：https://cxrfile39-cell.github.io/stock-daily/
 
 ## 修改
-- 每日解析追蹤的個股：`scripts/config.py`
+- 每日解析的個股：`scripts/tops.py` 每月依市值自動選前 50 大；固定追蹤的 ETF 在 `scripts/config.py`。S&P 500 成分股清單 `scripts/sp500.csv` 需人工更新
 - 自選股可搜尋的範圍：`scripts/universe.py`（使用者的清單只存在各自的瀏覽器）
 - 解析規則：`scripts/analyze.py`
 - S.W.A.T. 門檻與大盤預估 EPS：`scripts/swat.py` 的 `CFG`（EPS 需人工更新）
