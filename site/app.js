@@ -295,14 +295,15 @@ const risk = () => [h("p", { class: "lead" }, "投資風險與免責聲明"), h(
 /* ---- 路由 ---- */
 let seq = 0;
 async function route(keep) {
-  const r = { tw: () => market("tw"), us: () => market("us"), mine, swat, plan, echo, past, risk }, k = location.hash.slice(1), key = r[k] ? k : "tw", me = ++seq;
+  const r = { tw: () => market("tw"), us: () => market("us"), mine, swat, plan, echo, past, guide, risk }, k = location.hash.slice(1), key = r[k] ? k : "tw", me = ++seq;
   document.querySelectorAll(".tabs a").forEach(a => a.hash === "#" + key ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
   const cur = $(".tabs [aria-current]"), bar = $(".tabs"); bar.scrollLeft = cur.offsetLeft - bar.clientWidth / 2 + cur.offsetWidth / 2;
   hideTip();
   let nodes;
   try { nodes = await r[key](); } catch { nodes = [h("p", { class: "lead" }, "資料載入失敗"), h("p", {}, "請確認網路連線，再重新整理一次。"), h("button", { class: "solid", onclick: route }, "重新載入")]; }
   if (me !== seq) return;
-  view.replaceChildren(...nodes);
+  const gk = key === "us" ? "tw" : key;
+  view.replaceChildren(...(GUIDE[gk] ? [h("p", { class: "help" }, h("a", { href: "#guide", onclick: () => { guideAt = gk; } }, "怎麼看這頁"))] : []), ...nodes);
   let y = 0; try { y = +sessionStorage.getItem("y") || 0; sessionStorage.removeItem("y"); } catch { }
   if (keep !== true) scrollTo(0, y);
 }

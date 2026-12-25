@@ -114,6 +114,10 @@ td .star{min-width:38px;min-height:38px}
 .stds td:first-child{position:static}
 .chips{display:flex;gap:8px;overflow-x:auto;margin:0 -18px 16px;padding:0 18px 4px}.chips button{white-space:nowrap}.chips [aria-pressed=true]{border-color:var(--ink);font-weight:600}
 @media(min-width:760px){.two{display:grid;grid-template-columns:1fr 1fr;gap:0 44px}}
+.help{float:right;margin:0 0 0 14px;font-size:14px;line-height:2}
+.faq{border-top:1px solid var(--axis)}.faq details{border-bottom:1px solid var(--line);scroll-margin-top:110px}
+.faq summary{cursor:pointer;padding:13px 0;font-weight:600;font-size:17px}
+.faq dl{margin:0 0 14px;max-width:44em}.faq dt{font-weight:600;margin-top:10px}.faq dd{margin:0;color:var(--ink)}
 dialog{border:0;border-radius:12px;background:var(--bg);color:var(--ink);padding:22px 24px;width:min(400px,calc(100vw - 36px))}
 dialog::backdrop{background:rgba(10,16,24,.55)}
 dialog h2{margin:0 0 10px}dialog form{margin-top:18px}
