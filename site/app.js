@@ -111,7 +111,7 @@ function board(d) {
     h("div", { class: "tiles" }, [...l].sort((a, b) => b.d1 - a.d1).map(s => {
       const a = Math.min(Math.abs(s.d1) / 5, 1) * .5 + (s.d1 ? .08 : 0);
       return h("button", { class: "tile num", title: `${s.name} ${s.code}`, style: `background:${s.d1 ? `rgba(var(--${s.d1 > 0 ? "up" : "dn"}-rgb),${a.toFixed(2)})` : "var(--soft)"}`,
-        onclick: () => { const r = document.getElementById("s-" + s.code); document.querySelectorAll("tr.hit").forEach(x => x.classList.remove("hit")); r.classList.add("hit"); r.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); } },
+        "aria-label": `${s.name} ${sg(s.d1)}，查看 S.W.A.T. 檢核`, onclick: () => openSwat(`${d.market}:${s.code}`) },
         h("b", {}, s.name), sg(s.d1));
     })))));
 }
@@ -122,7 +122,7 @@ function table(d) {
   function fill() {
     const k = sel.value;
     body.replaceChildren(...[...d.stocks].sort((a, b) => (b[k] ?? -1e12) - (a[k] ?? -1e12)).map(s => h("tr", { id: "s-" + s.code },
-      h("td", {}, s.name, h("small", {}, s.code)), h("td", {}, fmt(s.close)), h("td", { class: cls(s.d1) }, sg(s.d1)), h("td", { class: cls(s.d20) }, sg(s.d20)),
+      h("td", {}, swLink(`${d.market}:${s.code}`, h("span", {}, s.name), h("small", {}, s.code))), h("td", {}, fmt(s.close)), h("td", { class: cls(s.d1) }, sg(s.d1)), h("td", { class: cls(s.d20) }, sg(s.d20)),
       tw && h("td", { class: cls(s.foreign) }, sg(s.foreign, 0, "")), h("td", {}, fmt(s.rsi, 0)), h("td", {}, s.pos52 == null ? "–" : fmt(s.pos52, 0) + "%"), h("td", {}, s.trend), h("td", {}, spark(s.spark)), h("td", {}, star(`${d.market}:${s.code}`, s.name)))));
   }
   fill();
@@ -134,7 +134,7 @@ async function market(mk) {
   const [d, meta] = await Promise.all([load(mk), load("meta")]);
   const mac = (mk === "tw" ? ["TWD=X"] : ["^VIX", "^TNX"]).map(k => meta.macro[k]).filter(Boolean);
   return [h("p", { class: "date" }, `${day(d.date)}收盤`), h("p", { class: "lead" }, d.report.headline), quotes(d.indices, mac, d.breadth),
-    h("h2", {}, "今日解析"), reportBlocks(d.report, meta.sources), h("h2", {}, "市值前 50 大個股漲跌"), h("p", { class: "note" }, d.picked ? (mk === "tw" ? `上市公司依市值選出前 50 大，另加 4 檔常見 ETF。名單每月更新，目前依 ${d.picked} 的市值。` : `S&P 500 成分股依市值選出前 50 大，另加 4 檔常見 ETF。名單每月更新，目前依 ${d.picked} 的市值。`) : ""), board(d), indexChart(d.chart), table(d)];
+    h("h2", {}, "今日解析"), reportBlocks(d.report, meta.sources), h("h2", {}, "市值前 50 大個股漲跌"), h("p", { class: "note" }, d.picked ? (mk === "tw" ? `上市公司依市值選出前 50 大，另加 4 檔常見 ETF。名單每月更新，目前依 ${d.picked} 的市值。點任一檔可看 S.W.A.T. 檢核。` : `S&P 500 成分股依市值選出前 50 大，另加 4 檔常見 ETF。名單每月更新，目前依 ${d.picked} 的市值。點任一檔可看 S.W.A.T. 檢核。`) : ""), board(d), indexChart(d.chart), table(d)];
 }
 
 /* ---- 自選股頁 ---- */
@@ -172,11 +172,11 @@ async function mine() {
     if (!ks.length) return list.replaceChildren(h("p", {}, "還沒有自選股。在上面搜尋加入，或到台股、美股頁的個股一覽點星號。"));
     list.replaceChildren(h("div", { class: "tools" }, h("p", { class: "note", style: "margin:0" }, `${ks.length} 檔，台股 ${latest.tw.slice(5).replace("-", "/")}、美股 ${latest.us.slice(5).replace("-", "/")} 收盤`), h("label", { class: "note" }, "排序 ", sel)),
       h("ul", { class: "mine", style: "margin-top:10px" }, rows.map(s => s.miss ? h("li", {}, h("div", { class: "nm" }, s.key.split(":")[1], h("small", {}, "目前沒有資料")), h("span"), h("span"), star(s.key, s.key, paint))
-        : h("li", {}, h("div", { class: "nm" }, s.name, h("small", {}, `${s.code}　${s.m === "tw" ? "台股" : "美股"}`)), spark(s.spark),
+        : h("li", {}, h("div", { class: "nm" }, swLink(`${s.m}:${s.code}`, s.name), h("small", {}, `${s.code}　${s.m === "tw" ? "台股" : "美股"}`)), spark(s.spark),
           h("div", { class: "px num" }, h("b", {}, fmt(s.close)), h("span", { class: cls(s.d1) }, sg(s.d1))), star(`${s.m}:${s.code}`, s.name, paint),
           h("p", {}, `${s.trend}，近 5 日 ${sg(s.d5)}、近 20 日 ${sg(s.d20)}。RSI ${fmt(s.rsi, 0)}${s.rsi >= 70 ? "（偏熱）" : s.rsi <= 30 ? "（偏弱）" : ""}，位在一年區間的 ${fmt(s.pos52, 0)}%。`,
             s.foreign ? `外資${s.foreign > 0 ? "買超" : "賣超"} ${fmt(Math.abs(s.foreign), 0)} 張。` : "", s.date < latest[s.m] ? `資料日期 ${s.date}。` : "",
-            s.sw && h("a", { href: "#swat", onclick: () => { swMode = "stock"; swPick = `${s.m}:${s.code}`; } }, `S.W.A.T.：${STAGE[s.sw.st]}`))))),
+            s.sw && swLink(`${s.m}:${s.code}`, `S.W.A.T.：${STAGE[s.sw.st]}`))))),
       h("div", { class: "acts" }, h("button", { class: "ghost", onclick: async () => {
         const c = Mine.get().map(x => x.split(":")[1]).join(",");
         try { await navigator.clipboard.writeText(c); say("已複製。到另一個裝置，把它貼到搜尋框就能一次加入。"); } catch { say("清單：" + c); } } }, "複製清單"),
@@ -306,7 +306,8 @@ async function route(keep) {
   const help = await pageHelp(key === "us" ? "tw" : key);
   if (me !== seq) return;
   view.replaceChildren(...(help ? [help] : []), ...nodes); annotate(view);
-  let y = 0; try { y = +sessionStorage.getItem("y") || 0; sessionStorage.removeItem("y"); } catch { }
+  let y = 0; if (swFrom && swFrom.k === key) { y = swFrom.y; swFrom = null; } else if (key !== "swat") swFrom = null;
+  try { y = +sessionStorage.getItem("y") || y; sessionStorage.removeItem("y"); } catch { }
   if (keep !== true) scrollTo(0, y);
 }
 addEventListener("hashchange", route); route();

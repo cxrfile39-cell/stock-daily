@@ -1,5 +1,9 @@
 /* S.W.A.T. 頁。門檻取自策略文件（2026 年 12 月版），計算在 scripts/swat.py。 */
 let swMode = "etf", swMk = "tw", swPick = null;
+/* 從其他頁點個股進來時，記住來源頁與捲動位置，方便返回 */
+let swFrom = null;
+const openSwat = key => { const k = location.hash.slice(1) || "tw"; swFrom = { k, y: scrollY }; swMode = "stock"; swPick = key; location.hash = "swat"; };
+const swLink = (key, ...kids) => h("a", { class: "go", href: "#swat", onclick: e => { e.preventDefault(); openSwat(key); } }, ...kids);
 const STAGE = { 1: "符合試探階段條件", 2: "符合主攻階段條件", 3: "符合追擊階段條件", 4: "維持觀察", 5: "出現撤退訊號" };
 const COND = {
   c1: ["第 1 階段：試探（30%）", ["回測 50 日線或年線（3% 內）", "股價在年線之上", "近 5 日量縮", "停止破底，或帶量跌破後三天內收紅站回", "MACD 在零軸下，綠柱連續縮短"]],
@@ -87,6 +91,7 @@ async function swatStock() {
 }
 async function swat() {
   const body = await (swMode === "etf" ? swatEtf() : swatStock());
-  return [h("div", { class: "seg big", role: "group", "aria-label": "檢核類型" }, [["etf", "大盤 ETF"], ["stock", "個股檢核"]].map(([k, t]) => h("button", { "aria-pressed": String(k === swMode), onclick: () => { swMode = k; route(); } }, t))),
+  const from = swFrom && { tw: "台股", us: "美股", mine: "自選股" }[swFrom.k];
+  return [swMode === "stock" && from ? h("p", { style: "margin:0 0 12px" }, h("a", { class: "ghost back", href: "#" + swFrom.k }, `‹ 回${from}`)) : "", h("div", { class: "seg big", role: "group", "aria-label": "檢核類型" }, [["etf", "大盤 ETF"], ["stock", "個股檢核"]].map(([k, t]) => h("button", { "aria-pressed": String(k === swMode), onclick: () => { swMode = k; route(); } }, t))),
     ...body, h("p", { class: "warn", style: "margin-top:22px" }, h("b", {}, "這是條件檢核，不是買賣建議"), "符合條件只代表數字達到文件設定的門檻，沒有經過歷史回測，也不保證獲利。")];
 }
