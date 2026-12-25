@@ -9,7 +9,7 @@ function h(tag, attrs = {}, ...kids) {
     if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
     else e.setAttribute(k, v === true ? "" : v);
   }
-  e.append(...kids.flat().filter(x => x != null && x !== false));
+  e.append(...kids.flat(Infinity).filter(x => x != null && x !== false));
   return e;
 }
 const cache = {};
@@ -212,7 +212,54 @@ function plan() {
   return [h("p", { class: "lead" }, "依你的財務分類，看參考配置"), h("div", { class: "form" }, FIELDS.map(([k, t]) => h("label", {}, t, sels[k]))), out];
 }
 
-/* ---- 歷史 ---- */
+/* ---- 歷史對照 ---- */
+let echoMk = "tw";
+const span = (a, b) => { const f = d => `${+d.slice(0, 4)} 年 ${+d.slice(5, 7)} 月`; return `${f(a)}至 ${a.slice(0, 4) === b.slice(0, 4) ? `${+b.slice(5, 7)} 月` : f(b)}`; };
+function twinChart(now, m, lo, hi) {
+  const W = 360, H = 190, L = 40, R = 8, T = 10, B = 24, N = m.path.length - 1, Z = now.length - 1;
+  const step = [5, 10, 20, 25, 50].find(s => (hi - lo) / s <= 5) || 100, y0 = Math.floor(lo / step) * step, y1 = Math.ceil(hi / step) * step;
+  const X = i => L + i / N * (W - L - R), Y = v => T + (y1 - v) / (y1 - y0) * (H - T - B);
+  const line = v => v.map((p, i) => `${i ? "L" : "M"}${X(i).toFixed(1)} ${Y(p).toFixed(1)}`).join("");
+  const svg = h("svg", { viewBox: `0 0 ${W} ${H}`, tabindex: 0, role: "img", "aria-label": `最近走勢與 ${span(m.start, m.end)} 的比較，之後 60 個交易日 ${sg(m.a60, 1)}` });
+  for (let v = y0; v <= y1; v += step) svg.append(h("line", { x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: v ? "var(--line)" : "var(--axis)" }), h("text", { x: L - 6, y: Y(v) + 4, "text-anchor": "end" }, `${v > 0 ? "+" : ""}${v}%`));
+  svg.append(h("line", { x1: X(Z), x2: X(Z), y1: T, y2: H - B, stroke: "var(--ink2)", "stroke-width": 1.5, "stroke-dasharray": "6 4" }));
+  for (const [i, s, a] of [[0, "60 日前", "start"], [Z, "現在", "middle"], [N, "60 日後", "end"]]) svg.append(h("text", { x: X(i), y: H - 6, "text-anchor": a }, s));
+  const p = (d, c) => h("path", { d, fill: "none", stroke: `var(${c})`, "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" });
+  svg.append(p(line(m.path), "--s2"), p(line(now), "--s1"), h("circle", { cx: X(N), cy: Y(m.path[N]), r: 4.5, fill: "var(--s2)", stroke: "var(--bg)", "stroke-width": 2 }));
+  const cross = h("line", { y1: T, y2: H - B, stroke: "var(--axis)", visibility: "hidden" }); svg.append(cross);
+  let at = Z;
+  const point = (i, cy) => { at = Math.max(0, Math.min(N, i)); const r = svg.getBoundingClientRect(); cross.setAttribute("x1", X(at)); cross.setAttribute("x2", X(at)); cross.setAttribute("visibility", "visible");
+    showTip(r.left + X(at) * r.width / W, cy ?? r.top + 40, [at === Z ? "基準日" : at < Z ? `${Z - at} 個交易日前` : `${at - Z} 個交易日後`, `當時 ${sg(m.path[at], 1)}`, ...(at <= Z ? [`最近 ${sg(now[at], 1)}`] : [])]); };
+  const mv = e => { const r = svg.getBoundingClientRect(); point(Math.round(((e.clientX - r.left) * W / r.width - L) / (W - L - R) * N), e.clientY); };
+  const out = () => { cross.setAttribute("visibility", "hidden"); hideTip(); };
+  svg.addEventListener("pointermove", mv); svg.addEventListener("pointerdown", mv); svg.addEventListener("pointerleave", out); svg.addEventListener("blur", out);
+  svg.addEventListener("keydown", e => { const s = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (s) { e.preventDefault(); point(at + s); } });
+  return svg;
+}
+const st = (t, v, n = 1) => h("span", {}, t + " ", h("b", { class: cls(v) }, sg(v, n)));
+async function echo() {
+  const d = await load("history-" + echoMk), s = d.summary, ev = Object.fromEntries(d.events.map(e => [e.id, e]));
+  const all = [...d.now, ...d.matches.flatMap(m => m.path)], lo = Math.min(...all), hi = Math.max(...all);
+  const seg = h("div", { class: "seg", role: "group", "aria-label": "市場" }, [["tw", "台股"], ["us", "美股"]].map(([k, t]) => h("button", { "aria-pressed": String(k === echoMk), onclick: () => { echoMk = k; route(true); } }, t)));
+  const rec = e => e.rec == null ? "沒有跌破" : e.rec < 0 ? "尚未收復" : e.rec > 500 ? `約 ${fmt(e.rec / 250, 0)} 年` : `${e.rec} 個交易日`;
+  return [seg, h("p", { class: "date", style: "margin-top:12px" }, `${d.name}，${day(d.date)}收盤`),
+    h("p", { class: "lead" }, `歷史上最像的 ${s.n} 段走勢，之後 ${d.after} 個交易日有 ${s.up60} 段上漲`),
+    h("p", { style: "max-width:44em" }, `五段的中位數是 ${sg(s.med60, 1)}。作為對照，${d.name}在 ${d.from.slice(0, 4)} 年以來的任意一天，往後 60 個交易日有 ${fmt(d.base.up60, 0)}% 的時候上漲，中位數 ${sg(d.base.med60, 1)}。`),
+    h("p", { class: "warn" }, h("b", {}, "走勢相似，不代表後續會一樣"), "五段樣本很少，每次的利率、產業和政策背景也不同。這裡只供回顧，不是預測。"),
+    h("h2", {}, "最近走勢和當年的比較"),
+    h("div", { class: "legend", style: "margin-bottom:14px" }, h("span", {}, h("i", { style: "background:var(--s1)" }), "最近 60 個交易日"), h("span", {}, h("i", { style: "background:var(--s2)" }), "當年，以及之後 60 個交易日")),
+    h("div", { class: "twins" }, d.matches.map(m => h("div", {}, h("h3", {}, span(m.start, m.end)), twinChart(d.now, m, lo, hi),
+      h("div", { class: "stat" }, st("之後 20 日", m.a20), st("之後 60 日", m.a60), st("期間最低", m.low), h("span", {}, "相關係數 ", h("b", {}, fmt(m.cor)))),
+      h("p", {}, m.events.filter(i => ev[i]).length ? ["同一時期：", m.events.filter(i => ev[i]).flatMap((i, n) => [n ? "、" : "", h("a", { href: "#echo", onclick: e => { e.preventDefault(); document.getElementById("e-" + i).scrollIntoView({ block: "center" }); } }, ev[i].title)])] : "同一時期沒有收錄的重大事件。")))),
+    h("h2", {}, `重大事件後，${d.name}怎麼走`),
+    h("p", { class: "note" }, "漲跌幅都和事件前最後一個收盤價比較。「最低」取事件後 120 個交易日內的收盤價，「收復」是回到事件前收盤價所需的時間。"),
+    h("ul", { class: "events" }, d.events.map(e => h("li", { id: "e-" + e.id }, h("div", {}, h("h3", {}, e.title), h("p", { class: "note" }, day(e.date)), h("p", {}, e.desc), h("p", { class: "src" }, "資料來源：", h("a", { href: e.url, target: "_blank", rel: "noopener" }, e.src))),
+      h("div", { class: "stat", style: "align-content:start" }, st("首日", e.d1), st("20 日", e.d20), st("60 日", e.d60), st(e.full ? "最低" : "目前最低", e.low), h("span", {}, "收復 ", h("b", {}, rec(e))))))),
+    h("p", { class: "note", style: "margin-top:16px" }, `比對方式：把最近 ${d.win} 個交易日的累積報酬路徑，和 ${d.from.slice(0, 4)} 年以來的每一段比較，取平均差距最小、時間不重疊的五段。指數資料來自 Yahoo Finance，不含股息。`,
+      d.market === "tw" ? "台股資料從 1997 年 7 月開始，因此不含 1990 年的萬點崩盤。" : "")];
+}
+
+/* ---- 過去日報 ---- */
 async function past() {
   const [list, meta] = await Promise.all([load("archive/index"), load("meta")]);
   const ul = h("ul", { class: "past" });
@@ -229,7 +276,7 @@ async function past() {
     }));
   }
   fill();
-  return [h("div", { class: "tools" }, h("p", { class: "lead", style: "margin-bottom:10px" }, "歷史解析"), sel), ul];
+  return [h("div", { class: "tools" }, h("p", { class: "lead", style: "margin-bottom:10px" }, "過去日報"), sel), ul];
 }
 
 /* ---- 風險聲明 ---- */
@@ -246,16 +293,17 @@ const risk = () => [h("p", { class: "lead" }, "投資風險與免責聲明"), h(
 
 /* ---- 路由 ---- */
 let seq = 0;
-async function route() {
-  const r = { tw: () => market("tw"), us: () => market("us"), mine, plan, past, risk }, k = location.hash.slice(1), key = r[k] ? k : "tw", me = ++seq;
+async function route(keep) {
+  const r = { tw: () => market("tw"), us: () => market("us"), mine, plan, echo, past, risk }, k = location.hash.slice(1), key = r[k] ? k : "tw", me = ++seq;
   document.querySelectorAll(".tabs a").forEach(a => a.hash === "#" + key ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
+  const cur = $(".tabs [aria-current]"), bar = $(".tabs"); bar.scrollLeft = cur.offsetLeft - bar.clientWidth / 2 + cur.offsetWidth / 2;
   hideTip();
   let nodes;
   try { nodes = await r[key](); } catch { nodes = [h("p", { class: "lead" }, "資料載入失敗"), h("p", {}, "請確認網路連線，再重新整理一次。"), h("button", { class: "solid", onclick: route }, "重新載入")]; }
   if (me !== seq) return;
   view.replaceChildren(...nodes);
   let y = 0; try { y = +sessionStorage.getItem("y") || 0; sessionStorage.removeItem("y"); } catch { }
-  scrollTo(0, y);
+  if (keep !== true) scrollTo(0, y);
 }
 addEventListener("hashchange", route); route();
 load("meta").then(m => { $("#updated").textContent = `最後更新：${m.updated.slice(0, 16).replace("T", " ")}（台北時間）。每個交易日收盤後自動更新。`; }).catch(() => { });
@@ -277,19 +325,28 @@ document.addEventListener("visibilitychange", refresh);
 addEventListener("pageshow", refresh); addEventListener("online", refresh);
 
 /* ---- 加到主畫面 ---- */
-const btn = $("#install"), standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
-let prompt = null;
+const btn = $("#install"), nudge = $("#nudge"), UA = navigator.userAgent;
+const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+const isIOS = /iPhone|iPad|iPod/.test(UA) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1), isAndroid = /Android/.test(UA);
+const inApp = /Line\/|FBAN|FBAV|Instagram|MicroMessenger|; wv\)/.test(UA) || (/iPhone|iPod/.test(UA) && !/Safari\//.test(UA));
+let prompt = null, dismissed = false;
+try { dismissed = localStorage.getItem("nudge") === "off"; } catch { }
 btn.hidden = standalone;
-addEventListener("beforeinstallprompt", e => { e.preventDefault(); prompt = e; });
-addEventListener("appinstalled", () => { btn.hidden = true; });
-btn.addEventListener("click", async () => {
+nudge.hidden = standalone || dismissed || !(isIOS || isAndroid);
+addEventListener("beforeinstallprompt", e => { e.preventDefault(); prompt = e; $("#nudge-go").textContent = "加入"; });
+addEventListener("appinstalled", () => { btn.hidden = nudge.hidden = true; });
+$("#nudge-x").addEventListener("click", () => { nudge.hidden = true; try { localStorage.setItem("nudge", "off"); } catch { } });
+const glyph = d => h("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }, h("path", { d, fill: "none", stroke: "currentColor", "stroke-width": 2, "stroke-linecap": "round", "stroke-linejoin": "round" }));
+const SHARE = "M12 15V3M8 7l4-4 4 4M7 10H5v11h14V10h-2", PLUS = "M4 4h16v16H4zM12 8v8M8 12h8", DOTS = "M5 12h.01M12 12h.01M19 12h.01", VDOTS = "M12 5h.01M12 12h.01M12 19h.01";
+async function addHome() {
   if (prompt) { prompt.prompt(); await prompt.userChoice; prompt = null; return; }
-  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-  const android = /Android/.test(navigator.userAgent);
-  const steps = ios ? ["用 Safari 開啟這個網頁", "點「分享」按鈕（方框加向上箭頭）", "往下滑，選「加入主畫面」", "點右上角的「加入」"]
-    : android ? ["用 Chrome 開啟這個網頁", "點右上角的選單（三個點）", "選「加到主畫面」或「安裝應用程式」"]
-      : ["用 Chrome 或 Edge 開啟這個網頁", "點網址列右側的安裝圖示", "在手機上開啟時，可以直接加到主畫面"];
-  $("#howto-b").replaceChildren(h("ol", { style: "padding-left:1.3em;margin:0" }, steps.map(s => h("li", {}, s))));
+  const open = inApp && h("li", {}, `你正在用 app 內建的瀏覽器。請先從選單選「${isIOS ? "用 Safari 開啟" : "用 Chrome 開啟"}」，再繼續`);
+  const steps = isIOS ? [open, h("li", {}, "點分享", glyph(SHARE), "。沒看到的話，先點", glyph(DOTS), "就會出現"), h("li", {}, "往下滑，選「加入主畫面」", glyph(PLUS)), h("li", {}, "有「以網頁 App 開啟」的話請保持開啟，再點「加入」")]
+    : isAndroid ? [open, h("li", {}, "點 Chrome 右上角的選單", glyph(VDOTS)), h("li", {}, "選「加到主畫面」或「安裝應用程式」"), h("li", {}, "點「安裝」或「新增」")]
+      : [h("li", {}, "用手機開啟這個網頁，就會看到手機的步驟"), h("li", {}, "電腦請用 Chrome 或 Edge，點網址列右側的安裝圖示")];
+  const url = location.href.split("#")[0], cp = h("button", { class: "ghost", type: "button", style: "margin-top:6px", onclick: async () => { try { await navigator.clipboard.writeText(url); cp.textContent = "已複製網址"; } catch { cp.textContent = url; } } }, "複製網址");
+  $("#howto-b").replaceChildren(h("ol", { class: "steps" }, steps.filter(Boolean)), ...(inApp ? [cp] : []));
   $("#howto").showModal();
-});
+}
+btn.addEventListener("click", addHome); $("#nudge-go").addEventListener("click", addHome);
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => { });

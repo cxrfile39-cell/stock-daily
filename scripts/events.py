@@ -18,7 +18,7 @@ E = [
     ("sp11", "2011-08-05", "標準普爾調降美國信評", "美國首次失去 AAA 評等，隔週一全球股市大跌。", "2011-08-08", "2011-08-08", "維基百科", WK + "August_2011_stock_markets_fall"),
     ("cn15", "2015-08-24", "中國股災引發全球急跌", "人民幣貶值後中國股市重挫，拖累全球市場。", "2015-08-24", "2015-08-24", "維基百科", WK + "2015%E2%80%932016_stock_market_selloff"),
     ("trade", "2018-03-22", "美中貿易戰開打", "美國指示對約 1,300 項中國商品加徵關稅。", "2018-03-23", "2018-03-22", "美國參議院政策文件", "https://www.rpc.senate.gov/policy-papers/presidential-actions-on-trade"),
-    ("covid", "2020-03-11", "新冠肺炎列為全球大流行", "世界衛生組織宣布大流行，全球股市急跌。", "2020-03-12", "2020-03-11", "世界衛生組織", "https://www.who.int/director-general/speeches/detail/who-director-general-s-opening-remarks-at-the-media-briefing-on-covid-19---11-march-2020"),
+    ("covid", "2020-03-11", "新冠肺炎列為全球大流行", "世界衛生組織宣布大流行，全球股市急跌。", "2020-03-12", "2020-03-11", "美國公共廣播電台 NPR", "https://www.npr.org/transcripts/nx-s1-5323221"),
     ("hike22", "2022-03-16", "聯準會開始升息", "利率從接近零調升一碼，開啟快速升息循環。", "2022-03-17", "2022-03-16", "聯準會聲明", "https://www.federalreserve.gov/newsevents/pressreleases/monetary20220316a.htm"),
     ("yen24", "2024-08-05", "日圓套利交易平倉", "日圓急升、美國就業數據偏弱，全球股市重挫。", "2024-08-05", "2024-08-05", "國際清算銀行報告", "https://www.bis.org/publ/bisbull90.htm"),
     ("tariff", "2025-04-02", "美國宣布對等關稅", "收盤後公布，台股連假後首日下跌 9.7%。", "2025-04-07", "2025-04-03", "美國政府出版品", "https://www.govinfo.gov/content/pkg/DCPD-202500423/html/DCPD-202500423.htm"),

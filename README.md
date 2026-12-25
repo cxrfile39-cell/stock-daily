@@ -21,6 +21,7 @@ GitHub 排程可能延遲。要立即更新：Actions → 每日更新 → Run w
 - 每日解析追蹤的個股：`scripts/config.py`
 - 自選股可搜尋的範圍：`scripts/universe.py`（使用者的清單只存在各自的瀏覽器）
 - 解析規則：`scripts/analyze.py`
+- 歷史相似走勢：`scripts/history.py`；重大事件清單：`scripts/events.py`（每月自動檢查來源連結）
 - 投資配置規則與來源：`site/plan.js`
 
 ## 資料來源與限制
