@@ -38,6 +38,18 @@ def pct(v, n):
     return (v[-1] / v[-1 - n] - 1) * 100 if len(v) > n else None
 
 
+def unsplit(rows):
+    """台股單日漲跌幅上限 10%，收盤價單日跳動超過 30% 視為分割或減資，把先前價格按比例還原。"""
+    out, k = [], 1.0
+    for i in range(len(rows) - 1, -1, -1):
+        if i + 1 < len(rows):
+            q = rows[i + 1][1] / rows[i][1]
+            if q < .7 or q > 1.3:
+                k *= q
+        out.append((rows[i][0], rows[i][1] * k))
+    return out[::-1]
+
+
 def metrics(closes):
     c = [float(x) for x in closes]
     yr = c[-252:]

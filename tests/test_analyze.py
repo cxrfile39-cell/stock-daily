@@ -32,3 +32,7 @@ def test_pool_filters_warrants():
     r = U.twse_list([("2330", "台積電", 9.0, 1.0), ("030001", "權證", 99.0, 1.0), ("00878", "ETF", 5.0, 1.0), ("9999", "無成交", 0.0, None)])
     assert [x[0] for x in r] == ["2330", "00878"]
     assert U.flt("1,234.5") == 1234.5 and U.flt("--") is None
+
+
+def test_unsplit():
+    assert [round(v, 2) for _, v in A.unsplit([(1, 100.0), (2, 104.0), (3, 26.0), (4, 27.0)])] == [25, 26, 26, 27]

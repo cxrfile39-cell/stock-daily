@@ -18,7 +18,8 @@ GitHub 排程可能延遲。要立即更新：Actions → 每日更新 → Run w
 網址：https://cxrfile39-cell.github.io/stock-daily/
 
 ## 修改
-- 追蹤個股：`scripts/config.py`
+- 每日解析追蹤的個股：`scripts/config.py`
+- 自選股可搜尋的範圍：`scripts/universe.py`（使用者的清單只存在各自的瀏覽器）
 - 解析規則：`scripts/analyze.py`
 - 投資配置規則與來源：`site/plan.js`
 

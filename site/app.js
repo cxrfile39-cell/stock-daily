@@ -13,7 +13,7 @@ function h(tag, attrs = {}, ...kids) {
   return e;
 }
 const cache = {};
-const load = p => cache[p] ??= fetch(`data/${p}.json`).then(r => { if (!r.ok) throw Error(r.status); return r.json(); }).catch(e => { delete cache[p]; throw e; });
+const load = p => cache[p] ??= fetch(`data/${p}.json`, { cache: "no-cache" }).then(r => { if (!r.ok) throw Error(r.status); return r.json(); }).catch(e => { delete cache[p]; throw e; });
 const fmt = (x, n = 2) => x == null ? "–" : x.toLocaleString("zh-TW", { minimumFractionDigits: n, maximumFractionDigits: n });
 const sg = (x, n = 2, u = "%") => x == null ? "–" : (x > 0 ? "+" : "") + fmt(x, n) + u;
 const cls = x => x > 0 ? "up" : x < 0 ? "dn" : "";
@@ -28,6 +28,20 @@ function showTip(x, y, lines) {
 }
 const hideTip = () => { tip.hidden = true; };
 addEventListener("scroll", hideTip, { passive: true });
+
+/* ---- 自選股：只存在這個瀏覽器 ---- */
+const Mine = {
+  mem: [],
+  get() { try { const v = JSON.parse(localStorage.getItem("mine")); return Array.isArray(v) ? v : []; } catch { return this.mem; } },
+  set(v) { this.mem = v; try { localStorage.setItem("mine", JSON.stringify(v)); return true; } catch { return false; } },
+  has(k) { return this.get().includes(k); },
+  toggle(k) { const v = this.get(); return this.set(v.includes(k) ? v.filter(x => x !== k) : [...v, k]); },
+};
+function star(key, name, after) {
+  const b = h("button", { class: "star", onclick: () => { Mine.toggle(key); paint(); after?.(); } });
+  const paint = () => { const on = Mine.has(key); b.textContent = on ? "★" : "☆"; b.setAttribute("aria-pressed", on); b.setAttribute("aria-label", `${on ? "移除" : "加入"}自選股：${name}`); };
+  paint(); return b;
+}
 
 /* ---- 指數走勢 ---- */
 let range = 126;
@@ -108,11 +122,11 @@ function table(d) {
     const k = sel.value;
     body.replaceChildren(...[...d.stocks].sort((a, b) => (b[k] ?? -1e12) - (a[k] ?? -1e12)).map(s => h("tr", { id: "s-" + s.code },
       h("td", {}, s.name, h("small", {}, s.code)), h("td", {}, fmt(s.close)), h("td", { class: cls(s.d1) }, sg(s.d1)), h("td", { class: cls(s.d20) }, sg(s.d20)),
-      tw && h("td", { class: cls(s.foreign) }, sg(s.foreign, 0, "")), h("td", {}, fmt(s.rsi, 0)), h("td", {}, s.pos52 == null ? "–" : fmt(s.pos52, 0) + "%"), h("td", {}, s.trend), h("td", {}, spark(s.spark)))));
+      tw && h("td", { class: cls(s.foreign) }, sg(s.foreign, 0, "")), h("td", {}, fmt(s.rsi, 0)), h("td", {}, s.pos52 == null ? "–" : fmt(s.pos52, 0) + "%"), h("td", {}, s.trend), h("td", {}, spark(s.spark)), h("td", {}, star(`${d.market}:${s.code}`, s.name)))));
   }
   fill();
   return h("section", {}, h("div", { class: "tools" }, h("h2", {}, "個股一覽"), h("label", { class: "note" }, "排序 ", sel)),
-    h("div", { class: "scroll", tabindex: 0, role: "region", "aria-label": "個股一覽表" }, h("table", {}, h("thead", {}, h("tr", {}, ["名稱", "收盤", "今日", "近 20 日", tw && "外資（張）", "RSI", "一年區間", "均線", "近 60 日"].filter(Boolean).map(t => h("th", { scope: "col" }, t)))), body)),
+    h("div", { class: "scroll", tabindex: 0, role: "region", "aria-label": "個股一覽表" }, h("table", {}, h("thead", {}, h("tr", {}, ["名稱", "收盤", "今日", "近 20 日", tw && "外資（張）", "RSI", "一年區間", "均線", "近 60 日", "自選"].filter(Boolean).map(t => h("th", { scope: "col" }, t)))), body)),
     h("p", { class: "note" }, "一年區間：0% 是近一年最低收盤價，100% 是最高。RSI 採 14 日。漲跌幅未還原除權息。", d.absent.length ? `今日尚無資料：${d.absent.join("、")}。` : ""));
 }
 async function market(mk) {
@@ -120,6 +134,56 @@ async function market(mk) {
   const mac = (mk === "tw" ? ["TWD=X"] : ["^VIX", "^TNX"]).map(k => meta.macro[k]).filter(Boolean);
   return [h("p", { class: "date" }, `${day(d.date)}收盤`), h("p", { class: "lead" }, d.report.headline), quotes(d.indices, mac),
     h("h2", {}, "今日解析"), reportBlocks(d.report, meta.sources), h("h2", {}, "追蹤個股漲跌"), board(d), indexChart(d.chart), table(d)];
+}
+
+/* ---- 自選股頁 ---- */
+async function mine() {
+  const [tw, us] = await Promise.all([load("pool-tw"), load("pool-us")]);
+  const pool = new Map();
+  for (const [m, l] of [["tw", tw], ["us", us]]) for (const s of l) pool.set(`${m}:${s.code}`, { ...s, m });
+  const norm = x => x.toLowerCase().replace(/\s/g, "");
+  const all = [...pool].map(([k, s]) => ({ k, s, code: norm(s.code), text: norm(s.name) }));
+  const search = q => {
+    q = norm(q); if (!q) return [];
+    const rank = x => x.code === q ? 0 : x.code.startsWith(q) ? 1 : x.text.startsWith(q) ? 2 : x.text.includes(q) ? 3 : 9;
+    return all.map(x => [rank(x), x]).filter(r => r[0] < 9).sort((a, b) => a[0] - b[0]).slice(0, 30).map(r => r[1]);
+  };
+  const hits = h("ul", { class: "hits" }), list = h("div"), msg = h("p", { class: "note", role: "status" });
+  const input = h("input", { type: "search", id: "q", placeholder: "輸入代號或名稱，例如 2330、鴻海、AAPL", autocomplete: "off", autocapitalize: "off", spellcheck: "false", "aria-label": "搜尋股票" });
+  const sel = h("select", { onchange: paint }, [["add", "加入順序"], ["d1", "今日漲跌"], ["d20", "近 20 日漲跌"], ["rsi", "RSI"]].map(([v, x]) => h("option", { value: v }, x)));
+  const find = () => {
+    const q = input.value, codes = q.split(/[,，、;\s]+/).filter(Boolean);
+    if (codes.length > 1 && codes.every(c => all.some(x => x.code === norm(c)))) {
+      return hits.replaceChildren(h("li", {}, h("button", { onclick: () => {
+        const ks = codes.map(c => all.find(x => x.code === norm(c)).k); Mine.set([...new Set([...Mine.get(), ...ks])]); input.value = ""; hits.replaceChildren(); paint(); } }, `加入這 ${codes.length} 檔`)));
+    }
+    const r = search(q);
+    hits.replaceChildren(...(r.length ? r.map(x => h("li", {}, h("button", { onclick: () => { if (!Mine.has(x.k)) Mine.toggle(x.k); input.value = ""; hits.replaceChildren(); paint(); } },
+      h("span", {}, x.s.name, " ", h("small", {}, x.s.code)), h("small", {}, Mine.has(x.k) ? "已加入" : x.s.m === "tw" ? "台股" : "美股")))) : q.trim() ? [h("li", {}, h("p", { class: "note" }, "找不到這檔股票。可以改用代號搜尋，或確認它在收錄範圍內。"))] : []));
+  };
+  input.addEventListener("input", find);
+  input.addEventListener("keydown", e => { if (e.key === "Escape") { input.value = ""; find(); } if (e.key === "Enter" && !e.isComposing) $("button", hits)?.click(); });
+  const say = x => { msg.textContent = x; };
+  function paint() {
+    const ks = Mine.get(), k = sel.value, rows = ks.map(x => pool.get(x) || { miss: true, key: x });
+    if (k !== "add") rows.sort((a, b) => (b[k] ?? -1e9) - (a[k] ?? -1e9));
+    const latest = { tw: tw.reduce((a, x) => a > x.date ? a : x.date, ""), us: us.reduce((a, x) => a > x.date ? a : x.date, "") };
+    if (!ks.length) return list.replaceChildren(h("p", {}, "還沒有自選股。在上面搜尋加入，或到台股、美股頁的個股一覽點星號。"));
+    list.replaceChildren(h("div", { class: "tools" }, h("p", { class: "note", style: "margin:0" }, `${ks.length} 檔，台股 ${latest.tw.slice(5).replace("-", "/")}、美股 ${latest.us.slice(5).replace("-", "/")} 收盤`), h("label", { class: "note" }, "排序 ", sel)),
+      h("ul", { class: "mine", style: "margin-top:10px" }, rows.map(s => s.miss ? h("li", {}, h("div", { class: "nm" }, s.key.split(":")[1], h("small", {}, "目前沒有資料")), h("span"), h("span"), star(s.key, s.key, paint))
+        : h("li", {}, h("div", { class: "nm" }, s.name, h("small", {}, `${s.code}　${s.m === "tw" ? "台股" : "美股"}`)), spark(s.spark),
+          h("div", { class: "px num" }, h("b", {}, fmt(s.close)), h("span", { class: cls(s.d1) }, sg(s.d1))), star(`${s.m}:${s.code}`, s.name, paint),
+          h("p", {}, `${s.trend}，近 5 日 ${sg(s.d5)}、近 20 日 ${sg(s.d20)}。RSI ${fmt(s.rsi, 0)}${s.rsi >= 70 ? "（偏熱）" : s.rsi <= 30 ? "（偏弱）" : ""}，位在一年區間的 ${fmt(s.pos52, 0)}%。`,
+            s.foreign ? `外資${s.foreign > 0 ? "買超" : "賣超"} ${fmt(Math.abs(s.foreign), 0)} 張。` : "", s.date < latest[s.m] ? `資料日期 ${s.date}。` : "")))),
+      h("div", { class: "acts" }, h("button", { class: "ghost", onclick: async () => {
+        const c = Mine.get().map(x => x.split(":")[1]).join(",");
+        try { await navigator.clipboard.writeText(c); say("已複製。到另一個裝置，把它貼到搜尋框就能一次加入。"); } catch { say("清單：" + c); } } }, "複製清單"),
+        h("button", { class: "ghost", onclick: () => { if (confirm("要清空所有自選股嗎？")) { Mine.set([]); paint(); } } }, "清空")), msg);
+  }
+  paint();
+  return [h("p", { class: "lead" }, "自選股"), h("div", { class: "find" }, input, hits), list,
+    h("p", { class: "note", style: "margin-top:22px" }, `可選 ${tw.length} 檔台股（上市、上櫃成交金額較大者）和 ${us.length} 檔美股（S&P 500、常見 ETF 與 ADR）。`),
+    h("p", { class: "note" }, "清單只存在這個瀏覽器，不會上傳，其他人也看不到。清除瀏覽資料會一併刪除。iPhone 主畫面的 app 和 Safari 是分開儲存的，建議先加到主畫面，再從 app 裡選股。")];
 }
 
 /* ---- 投資配置 ---- */
@@ -183,16 +247,34 @@ const risk = () => [h("p", { class: "lead" }, "投資風險與免責聲明"), h(
 /* ---- 路由 ---- */
 let seq = 0;
 async function route() {
-  const r = { tw: () => market("tw"), us: () => market("us"), plan, past, risk }, k = location.hash.slice(1), key = r[k] ? k : "tw", me = ++seq;
+  const r = { tw: () => market("tw"), us: () => market("us"), mine, plan, past, risk }, k = location.hash.slice(1), key = r[k] ? k : "tw", me = ++seq;
   document.querySelectorAll(".tabs a").forEach(a => a.hash === "#" + key ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
   hideTip();
   let nodes;
   try { nodes = await r[key](); } catch { nodes = [h("p", { class: "lead" }, "資料載入失敗"), h("p", {}, "請確認網路連線，再重新整理一次。"), h("button", { class: "solid", onclick: route }, "重新載入")]; }
   if (me !== seq) return;
-  view.replaceChildren(...nodes); scrollTo(0, 0);
+  view.replaceChildren(...nodes);
+  let y = 0; try { y = +sessionStorage.getItem("y") || 0; sessionStorage.removeItem("y"); } catch { }
+  scrollTo(0, y);
 }
 addEventListener("hashchange", route); route();
 load("meta").then(m => { $("#updated").textContent = `最後更新：${m.updated.slice(0, 16).replace("T", " ")}（台北時間）。每個交易日收盤後自動更新。`; }).catch(() => { });
+
+/* ---- 從背景切回來時檢查有沒有新內容，有就重新載入並回到原本位置 ---- */
+let updated = null, checked = Date.now();
+load("meta").then(m => { updated = m.updated; }).catch(() => { });
+async function refresh() {
+  if (document.visibilityState !== "visible" || Date.now() - checked < 60000) return;
+  if ($("#howto").open || document.activeElement?.value && document.activeElement.type === "search") return;
+  checked = Date.now();
+  try {
+    const m = await fetch("data/meta.json", { cache: "no-cache" }).then(r => r.json());
+    if (updated && m.updated !== updated) { try { sessionStorage.setItem("y", scrollY); } catch { } location.reload(); }
+    updated = m.updated;
+  } catch { /* 離線時維持目前畫面 */ }
+}
+document.addEventListener("visibilitychange", refresh);
+addEventListener("pageshow", refresh); addEventListener("online", refresh);
 
 /* ---- 加到主畫面 ---- */
 const btn = $("#install"), standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;

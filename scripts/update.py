@@ -56,7 +56,8 @@ def download(symbols, tries=3, wait=20, quiet=False):
 def settled(rows, mk):
     tz, t = CLOSE[mk]
     now = dt.datetime.now(tz)
-    return [r for r in rows if r[0] < now.date() or (r[0] == now.date() and now.time() >= t)]
+    rows = [r for r in rows if r[0] < now.date() or (r[0] == now.date() and now.time() >= t)]
+    return A.unsplit(rows) if mk == "tw" else rows
 
 
 def twse(path, base="fund", **params):
