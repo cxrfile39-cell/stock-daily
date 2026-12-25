@@ -296,7 +296,7 @@ const risk = () => [h("p", { class: "lead" }, "投資風險與免責聲明"), h(
 /* ---- 路由 ---- */
 let seq = 0;
 async function route(keep) {
-  const r = { tw: () => market("tw"), us: () => market("us"), mine, swat, plan, echo, past, guide, risk }, k = location.hash.slice(1), key = r[k] ? k : "tw", me = ++seq;
+  const r = { tw: () => market("tw"), us: () => market("us"), mine, swat, plan, echo, past, start, terms, guide, risk }, k = location.hash.slice(1), key = k === "guide" ? "start" : r[k] ? k : "tw", me = ++seq;
   document.querySelectorAll(".tabs a").forEach(a => a.hash === "#" + key ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
   const cur = $(".tabs [aria-current]"), bar = $(".tabs"); if (cur) bar.scrollLeft = cur.offsetLeft - bar.clientWidth / 2 + cur.offsetWidth / 2;
   hideTip();

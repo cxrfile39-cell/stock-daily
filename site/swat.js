@@ -91,7 +91,7 @@ async function swatStock() {
 }
 async function swat() {
   const body = await (swMode === "etf" ? swatEtf() : swatStock());
-  const from = swFrom && { tw: "台股", us: "美股", mine: "自選股" }[swFrom.k];
+  const from = swFrom && { tw: "台股", us: "美股", mine: "自選股", start: "新手教學", guide: "新手教學" }[swFrom.k];
   return [swMode === "stock" && from ? h("p", { style: "margin:0 0 12px" }, h("a", { class: "ghost back", href: "#" + swFrom.k }, `‹ 回${from}`)) : "", h("div", { class: "seg big", role: "group", "aria-label": "檢核類型" }, [["etf", "大盤 ETF"], ["stock", "個股檢核"]].map(([k, t]) => h("button", { "aria-pressed": String(k === swMode), onclick: () => { swMode = k; route(); } }, t))),
     ...body, h("p", { class: "warn", style: "margin-top:22px" }, h("b", {}, "這是條件檢核，不是買賣建議"), "符合條件只代表數字達到文件設定的門檻，沒有經過歷史回測，也不保證獲利。")];
 }

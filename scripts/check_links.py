@@ -10,7 +10,7 @@ from analyze import SRC
 from events import EVENTS
 
 urls = {e["url"] for e in EVENTS} | {s["url"] for s in SRC.values()}
-for n in ("plan.js", "swat.js"):
+for n in ("plan.js", "swat.js", "guide.js"):
     urls |= set(re.findall(r'"(https://[^"]+)"', (Path(__file__).parent.parent / "site" / n).read_text("utf-8")))
 bad = 0
 for u in sorted(urls):
