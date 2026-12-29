@@ -91,7 +91,8 @@ def update(mk, day, prev_day, px, download, settled, rows, per, data, ohlcv, bar
             r, raw = r + [(day, close)], raw + [(day, close)]
             if bar and len(bar) == 4:
                 bars.setdefault(y, {})[day] = bar
-        if len(r) < 65 or (day - r[-1][0]).days > 10:
+        stale = y in old and r and old[y]["date"] > r[-1][0].isoformat()  # 來源倒退時保留較新的舊值
+        if len(r) < 65 or stale or (day - r[-1][0]).days > 10:
             if y in old:
                 out.append(old[y] | {"name": name})
             continue

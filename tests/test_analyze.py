@@ -131,3 +131,26 @@ def test_breadth_text():
     st = [{"name": "甲", "sector": "金融", **m, "d1": 1}]
     r = A.report("tw", [{"name": "加權指數", **m, "d1": 1}], st, {}, br=b)
     assert "全體上市股票有 651 檔上漲" in r["sections"][1]["text"] and "多數個股同步走高" in r["headline"]
+
+
+def test_never_overwrite_with_older(tmp_path, monkeypatch):
+    import datetime as dt
+    import json
+    import update as U
+    monkeypatch.setattr(U, "DATA", tmp_path)
+    (tmp_path / "tw.json").write_text(json.dumps({"date": "2026-12-29"}))
+    assert U.is_older("tw.json", "2026-12-28") and not U.is_older("tw.json", "2026-12-29") and not U.is_older("us.json", "2026-12-01")
+    d = dt.date
+    assert U.extend([(d(2026, 12, 24), 1.0)], [(d(2026, 12, 24), 1.0), (d(2026, 12, 28), 2.0)])[-1] == (d(2026, 12, 28), 2.0)
+
+
+def test_fill_index_from_twse(monkeypatch):
+    import datetime as dt
+    import update as U
+    monkeypatch.setattr(U.time, "sleep", lambda s: None)
+    data = {"FMTQIK": [["115/12/28", "1", "1", "1", "37,870.34", "-1"], ["115/12/29", "1", "1", "1", "38,774.44", "1"]], "MI_5MINS_HIST": [["115/12/29", "38,230.33", "38,928.34", "38,116.57", "38,774.44"]]}
+    monkeypatch.setattr(U, "twse", lambda p, base, date: {"data": data[p]})
+    px = {"^TWII": [(dt.date(2026, 12, 24), 38040.0), (dt.date(2026, 12, 28), 37870.0)]}
+    U.fill_index(px, dt.date(2026, 12, 29))
+    assert px["^TWII"][-1] == (dt.date(2026, 12, 29), 38774.44) and len(px["^TWII"]) == 3
+    assert U.BARS["^TWII"][dt.date(2026, 12, 29)][1] == 38928.34

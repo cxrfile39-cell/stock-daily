@@ -1,6 +1,7 @@
 """抓取行情 → 計算 → 寫入 site/data。任何一個來源失敗都不會用假資料頂替。"""
 import datetime as dt
 import json
+import os
 import sys
 import time
 from collections import Counter
@@ -63,7 +64,42 @@ def download(symbols, tries=3, wait=20, quiet=False):
 
 def full_history(sym, mk):
     df = yf.download(sym, period="max", interval="1d", auto_adjust=False, progress=False, multi_level_index=False)
-    return settled([(k.date(), float(v)) for k, v in df["Close"].dropna().items()], mk)
+    rows = [(k.date(), float(v)) for k, v in df["Close"].dropna().items()]
+    return settled(rows, mk)
+
+
+def extend(rows, recent):
+    """長期歷史缺最近幾天時，用已補齊的近期資料接上。"""
+    return rows + [r for r in recent if r[0] > rows[-1][0]]
+
+
+def saved(name):
+    p = DATA / name
+    return json.loads(p.read_text("utf-8")) if p.exists() else {}
+
+
+def is_older(name, date):
+    """避免資料來源倒退時，用舊的一天蓋掉已經存好的新資料。"""
+    d = saved(name).get("date", "")
+    if d > date:
+        print(name, "已有", d, "，不用較舊的", date, "覆蓋")
+    return d > date
+
+
+def complete(have, us):
+    """最新一天是否都已齊全；齊全就不必重抓。美股盤中視為上一個交易日已處理。"""
+    if not have[0] or not us:
+        return False
+    tw, u, iso = saved("tw.json"), saved("us.json"), have[0].isoformat()
+    if tw.get("date") != iso or not tw.get("inst") or any(saved(f"{n}-tw.json").get("date") != iso for n in ("swat", "history")):
+        return False
+    pool = saved("pool-tw.json") or []
+    if sum(x["date"] == iso for x in pool) < len(pool) * .95 or iso not in dict(saved("futures.json") or []):
+        return False
+    day = dt.date.fromisoformat(us["date"])
+    if not settled([(day, 0.0)], "us"):
+        return bool(u.get("date")) and (day - dt.date.fromisoformat(u["date"])).days <= 4
+    return u.get("date") == us["date"] and all(saved(f"{n}-us.json").get("date") == us["date"] for n in ("swat", "history"))
 
 
 def settled(rows, mk):
@@ -170,6 +206,28 @@ def twse_quotes(day):
     return []
 
 
+def fill_index(px, day):
+    """Yahoo 的加權指數缺最近幾天時，用證交所公布的收盤指數補上。"""
+    sym = INDICES["tw"][0][0]
+    rows = settled(px.get(sym, []), "tw")
+    if not rows or not day or rows[-1][0] >= day:
+        return
+    off, hl = {}, {}
+    for m in sorted({rows[-1][0].replace(day=1), day.replace(day=1)}):
+        d = m.strftime("%Y%m%d")
+        roc = lambda s: (lambda y, mo, q: dt.date(y + 1911, mo, q))(*map(int, s.split("/")))
+        for r in (twse("FMTQIK", base="afterTrading", date=d) or {}).get("data", []):
+            off[roc(r[0])] = U.flt(r[4])
+        time.sleep(4)
+        for r in (twse("MI_5MINS_HIST", base="TAIEX", date=d) or {}).get("data", []):
+            hl[roc(r[0])] = (U.flt(r[1]), U.flt(r[2]), U.flt(r[3]), None)
+        time.sleep(4)
+    add = [(d, v) for d, v in sorted(off.items()) if rows[-1][0] < d <= day and v]
+    px[sym] = rows + add
+    BARS.setdefault(sym, {}).update({d: hl[d] for d, _ in add if d in hl})
+    print("證交所指數補上", add, "開高低", [d.isoformat() for d, _ in add if d in hl])
+
+
 def fill_tw(px, have):
     """只在缺少的剛好是最近一個交易日時補上，不跨日猜測。"""
     ix = settled(px.get(INDICES["tw"][0][0], []), "tw")
@@ -224,7 +282,7 @@ def swat_etf(mk, px, macro):
     sym, name = INDICES[mk][0]
     rows = settled(px[sym], mk)
     day = rows[-1][0]
-    long_rows = full_history(sym, mk)
+    long_rows = extend(full_history(sym, mk), rows)
     if long_rows[-1][0] != day:
         raise ValueError(f"完整歷史只到 {long_rows[-1][0]}")
     b = BARS[sym]
@@ -269,6 +327,9 @@ def build(mk, px, macro, adr):
     if not dates:
         return None
     total, per = institutions(dates) if mk == "tw" else (None, {})
+    last = saved(f"{mk}.json")
+    if mk == "tw" and not total and last.get("date") == dates.isoformat():  # 這次沒抓到就沿用同一天已存的
+        total, per = last.get("inst"), {x["code"]: x["foreign"] for x in last["stocks"] if x.get("foreign") is not None}
     stocks, absent = [], []
     for sym, code, name, sector in STOCKS[mk]:
         rows = settled(px.get(sym, []), mk)
@@ -297,6 +358,9 @@ def main():
     usq = F.quotes([r[0] for r in T.sp500()])
     BREADTH["us"] = T.us_breadth(usq)
     print("漲跌家數", BREADTH)
+    if os.environ.get("GITHUB_EVENT_NAME") == "schedule" and complete(have, BREADTH["us"]):
+        print("資料已是最新，這次不需要更新")
+        return
     tops = T.load(DATA / "tops.json", have[0] or dt.datetime.now(TPE).date(), have[1], usq)
     for mk in STOCKS:
         STOCKS[mk][:] = [tuple(r) for r in tops[mk]["list"]] + ETFS[mk]
@@ -305,6 +369,7 @@ def main():
     syms = [s for m in INDICES.values() for s, _ in m] + list(MACRO) + EXTRA + [s[0] for m in STOCKS.values() for s in m]
     syms = list(dict.fromkeys(syms))
     px = download(syms)
+    fill_index(px, have[0])
     rows = fill_tw(px, have)
     macro = {k: {"name": n, **A.metrics([v for _, v in settled(px[k], "us")])} for k, n in MACRO.items() if k in px}
     adr = None
@@ -325,6 +390,8 @@ def main():
             print(mk, "保留上一次資料")
             continue
         ok += 1
+        if is_older(f"{mk}.json", res["date"]):
+            continue
         write(DATA / f"{mk}.json", res)
         key = f"{mk}-{res['date']}"
         write(DATA / "archive" / f"{key}.json", {k: res[k] for k in ("market", "name", "date", "indices", "report")})
@@ -339,7 +406,7 @@ def main():
     for mk, _ in todo:
         try:
             sym, name = INDICES[mk][0]
-            rows_h = full_history(sym, mk)
+            rows_h = extend(full_history(sym, mk), settled(px[sym], mk))
             if rows_h[-1][0] != settled(px[sym], mk)[-1][0]:
                 raise ValueError(f"完整歷史只到 {rows_h[-1][0]}")
             res = H.build(mk, name, rows_h)
