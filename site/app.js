@@ -296,6 +296,8 @@ const risk = () => [h("p", { class: "lead" }, "投資風險與免責聲明"), h(
 /* ---- 路由 ---- */
 let seq = 0;
 async function route(keep) {
+  const deep = /^#swat:(tw|us):([\w.-]+)$/.exec(location.hash);  // 分享單一個股的網址
+  if (deep) { swMode = "stock"; swPick = `${deep[1]}:${deep[2]}`; swFrom = null; history.replaceState(null, "", "#swat"); }
   const r = { tw: () => market("tw"), us: () => market("us"), mine, swat, plan, echo, past, start, terms, guide, risk }, k = location.hash.slice(1), key = k === "guide" ? "start" : r[k] ? k : "tw", me = ++seq;
   document.querySelectorAll(".tabs a").forEach(a => a.hash === "#" + key ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
   const cur = $(".tabs [aria-current]"), bar = $(".tabs"); if (cur) bar.scrollLeft = cur.offsetLeft - bar.clientWidth / 2 + cur.offsetWidth / 2;
@@ -325,7 +327,7 @@ let updated = null, checked = Date.now();
 load("meta").then(m => { updated = m.updated; }).catch(() => { });
 async function refresh() {
   if (document.visibilityState !== "visible" || Date.now() - checked < 60000) return;
-  if ($("#howto").open || document.activeElement?.value && document.activeElement.type === "search") return;
+  if ($("#howto").open || $("#sharebox").open || document.activeElement?.value && document.activeElement.type === "search") return;
   checked = Date.now();
   try {
     const m = await fetch("data/meta.json", { cache: "no-cache" }).then(r => r.json());
@@ -335,6 +337,23 @@ async function refresh() {
 }
 document.addEventListener("visibilitychange", refresh);
 addEventListener("pageshow", refresh); addEventListener("online", refresh);
+
+/* ---- 分享：網址會指向目前這一頁；在個股檢核時指向那一檔 ---- */
+function shareInfo() {
+  const base = location.origin + location.pathname, k = location.hash.slice(1), tab = document.querySelector(".tabs [aria-current]");
+  if (k === "swat" && swMode === "stock" && swShown) return { url: `${base}#swat:${swShown.key}`, text: `${swShown.name}的 S.W.A.T. 檢核` };
+  return tab && k && k !== "tw" ? { url: `${base}#${k === "guide" ? "start" : k}`, text: tab.textContent } : { url: base, text: "台股與美股每日收盤解析" };
+}
+$("#share").addEventListener("click", async () => {
+  const s = shareInfo();
+  if (navigator.share) { try { await navigator.share({ title: `台美股日報：${s.text}`, url: s.url }); return; } catch (e) { if (e.name === "AbortError") return; } }
+  $("#share-what").textContent = s.text; $("#share-url").value = s.url; $("#share-copy").textContent = "複製網址"; $("#sharebox").showModal();
+});
+$("#share-copy").addEventListener("click", async () => {
+  const i = $("#share-url"); let ok = true;
+  try { await navigator.clipboard.writeText(i.value); } catch { i.select(); ok = document.execCommand("copy"); }
+  $("#share-copy").textContent = ok ? "已複製，可以貼上了" : "請長按網址複製";
+});
 
 /* ---- 加到主畫面 ---- */
 const btn = $("#install"), nudge = $("#nudge"), UA = navigator.userAgent;

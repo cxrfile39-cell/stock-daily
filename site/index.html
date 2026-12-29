@@ -6,6 +6,12 @@
 <title>台美股日報</title>
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="description" content="台股與美股每日收盤解析，附資料來源與投資配置參考">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="台美股日報">
+<meta property="og:title" content="台美股日報">
+<meta property="og:description" content="台股與美股每日收盤解析，附白話說明與新手教學">
+<meta property="og:url" content="https://cxrfile39-cell.github.io/stock-daily/">
+<meta property="og:image" content="https://cxrfile39-cell.github.io/stock-daily/icons/icon-512.png">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#12171f" media="(prefers-color-scheme: dark)">
 <link rel="manifest" href="manifest.webmanifest">
@@ -19,7 +25,7 @@
 <header class="top">
   <div class="wrap top-in">
     <h1>台美股日報</h1>
-    <button id="install" class="ghost" hidden>加到主畫面</button>
+    <div class="top-btns"><button id="share" class="ghost" aria-label="分享這一頁"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4M7 10H5v11h14V10h-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>分享</button><button id="install" class="ghost" hidden>加到主畫面</button></div>
   </div>
   <nav class="wrap tabs" aria-label="主要分頁">
     <a href="#tw">台股</a><a href="#us">美股</a><a href="#mine">自選股</a><a href="#start">新手教學</a><a href="#swat">S.W.A.T.</a><a href="#plan">投資配置</a><a href="#echo">歷史對照</a><a href="#past">過去日報</a><a href="#terms">名詞解釋</a><a href="#risk">風險聲明</a>
@@ -36,6 +42,12 @@
   <h2 id="howto-t">加到主畫面</h2>
   <div id="howto-b"></div>
   <form method="dialog"><button class="solid">知道了</button></form>
+</dialog>
+<dialog id="sharebox" aria-labelledby="share-t">
+  <h2 id="share-t">分享給朋友</h2>
+  <p id="share-what"></p>
+  <input id="share-url" readonly aria-label="網址">
+  <div class="acts"><button class="solid" id="share-copy" type="button">複製網址</button><form method="dialog"><button class="ghost">關閉</button></form></div>
 </dialog>
 <div id="tip" role="status" hidden></div>
 <script src="plan.js"></script>

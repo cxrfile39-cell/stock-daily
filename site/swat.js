@@ -1,7 +1,7 @@
 /* S.W.A.T. 頁。門檻取自策略文件（2026 年 12 月版），計算在 scripts/swat.py。 */
 let swMode = "etf", swMk = "tw", swPick = null;
 /* 從其他頁點個股進來時，記住來源頁與捲動位置，方便返回 */
-let swFrom = null;
+let swFrom = null, swShown = null;  // swShown：目前畫面上的個股，供分享用
 const openSwat = key => { const k = location.hash.slice(1) || "tw"; swFrom = { k, y: scrollY }; swMode = "stock"; swPick = key; location.hash = "swat"; };
 const swLink = (key, ...kids) => h("a", { class: "go", href: "#swat", onclick: e => { e.preventDefault(); openSwat(key); } }, ...kids);
 const STAGE = { 1: "符合試探階段條件", 2: "符合主攻階段條件", 3: "符合追擊階段條件", 4: "維持觀察", 5: "出現撤退訊號" };
@@ -60,6 +60,7 @@ async function swatStock() {
   input.addEventListener("keydown", e => { if (e.key === "Enter" && !e.isComposing) $("button", hits)?.click(); });
   function paint() {
     const mine = Mine.get().filter(k => by.has(k)), k = by.has(swPick) ? swPick : mine[0] || "tw:2330", s = by.get(k), w = s.sw, f = (s.m === "tw" ? ftw : fus)[s.y] || {};
+    swShown = { key: k, name: s.name };
     const chips = mine.length > 0 && h("div", { class: "chips" }, mine.map(x => h("button", { class: "ghost", "aria-pressed": String(x === k), onclick: () => pick(x) }, by.get(x).name)));
     const head = [h("p", { class: "date" }, `${s.name} ${s.code}，${day(s.date)}收盤 ${fmt(s.close)}`, " ", h("span", { class: cls(s.d1) }, sg(s.d1)))];
     if (!w) return out.replaceChildren(...[chips, ...head, h("p", { class: "lead" }, "上市時間太短，還無法檢核"), h("p", {}, "年線需要至少 200 個交易日的資料。")].filter(Boolean));
