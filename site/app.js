@@ -287,6 +287,7 @@ const LEGAL = [
   ["內容性質", "本站為免費的個人網站，供親友參考，內容是公開資料整理與一般理財教育，不是任何有價證券的買賣要約、招攬或推介，也不是針對特定人的投資、法律或稅務建議。"],
   ["本站身分", "本站不是證券投資顧問事業，未收取報酬提供證券分析或推介，也不代客操作、不經營付費群組。若有人以本站名義收費或邀請加入群組，請勿相信。"],
   ["投資配置頁", "選單結果由簡化規則產生，未考慮你的收入、負債細節、稅務與家庭狀況。投資前請閱讀公開說明書，必要時諮詢合格的專業人員。"],
+  ["瀏覽統計", "本站使用 GoatCounter 計算瀏覽人次，只記錄造訪次數等統計資料。你的自選股、財務分類選項都只存在自己的瀏覽器，不會傳出去。"],
   ["資料正確性", "行情與法人資料來自第三方，可能延遲、缺漏或有誤，也可能事後更正。交易前請以交易所與券商公布的資料為準。"],
   ["責任範圍", "使用者應獨立判斷並自行承擔投資結果。在法律允許的範圍內，本站不對因使用或無法使用本站內容而產生的損失負責。"],
   ["第三方名稱", "本站引用的機構、公司與商標屬於各自的權利人。引用不代表該機構認可本站，也不代表本站推薦其商品。"],
@@ -316,6 +317,20 @@ async function route(keep) {
 }
 addEventListener("hashchange", route); route();
 load("meta").then(m => { $("#updated").textContent = `最後更新：${m.updated.slice(0, 16).replace("T", " ")}（台北時間）。每個交易日收盤後自動更新。`; }).catch(() => { });
+
+/* 瀏覽人次：GoatCounter（和其他站共用 cxrfile2 帳號，只取本站路徑）。
+   今日以台北時間起算；數字由對方快取，最多延遲約 4 小時；讀不到就不顯示 */
+(async () => {
+  const u = "https://cxrfile2.goatcounter.com/counter/" + encodeURIComponent("/stock-daily/") + ".json", day = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
+  const get = async q => { const r = await fetch(u + q); if (r.status === 404) return null; if (!r.ok) throw Error(r.status); return String((await r.json()).count).trim(); };
+  const show = async () => {
+    const [today, total] = await Promise.all([get("?start=" + day), get("")]);
+    if (total == null) return false;  // 還沒有任何紀錄
+    $("#v-today").textContent = today ?? "0"; $("#v-total").textContent = total; $("#views").hidden = false; return true;
+  };
+  try { if (await show()) return; } catch { }
+  setTimeout(() => show().catch(() => { }), 12000);  // 第一位訪客：等這次造訪記錄後再試一次
+})();
 
 /* 頁面局部更新（例如換股票）後，補上名詞解釋 */
 let pend = 0;
