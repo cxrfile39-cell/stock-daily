@@ -325,8 +325,7 @@ load("meta").then(m => { $("#updated").textContent = `最後更新：${m.updated
   const get = async q => { const r = await fetch(u + q); if (r.status === 404) return null; if (!r.ok) throw Error(r.status); return String((await r.json()).count).trim(); };
   const show = async () => {
     const [today, total] = await Promise.all([get("?start=" + day), get("")]);
-    if (total == null) return false;  // 還沒有任何紀錄
-    $("#v-today").textContent = today ?? "0"; $("#v-total").textContent = total; $("#views").hidden = false; return true;
+    $("#v-today").textContent = today ?? "0"; $("#v-total").textContent = total ?? "0"; $("#views").hidden = false; return total != null;
   };
   try { if (await show()) return; } catch { }
   setTimeout(() => show().catch(() => { }), 12000);  // 第一位訪客：等這次造訪記錄後再試一次
